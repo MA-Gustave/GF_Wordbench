@@ -92,7 +92,9 @@ class ValidationChoice:
 
 
 @dataclass(frozen=True, slots=True)
-class ValidationPanelCatalog:
+class ValidationPanelOptions:
+    """Presentation choices derived from the already resolved language context."""
+
     targets: tuple[ValidationChoice, ...] = ()
     checkpoints: tuple[ValidationChoice, ...] = ()
     scenarios: tuple[ValidationChoice, ...] = ()
@@ -127,6 +129,10 @@ class ValidationPanelCatalog:
         object.__setattr__(self, "scenarios", scenarios)
         object.__setattr__(self, "checkpoint_scenarios", checkpoint_scenarios)
         object.__setattr__(self, "release_scenarios", release_scenarios)
+
+
+# Compatibility for existing panel callers; not a language resolution authority.
+ValidationPanelCatalog = ValidationPanelOptions
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,7 +278,7 @@ class ValidationPanel(QWidget):
         self.setObjectName("validationPanel")
         self.setAccessibleName("Validation")
 
-        self._catalog = ValidationPanelCatalog()
+        self._catalog = ValidationPanelOptions()
         self._external_issues: tuple[ValidationLocalIssue, ...] = ()
         self._running = False
         self._loading = False
@@ -284,11 +290,11 @@ class ValidationPanel(QWidget):
 
         self._build_ui()
         self._connect_signals()
-        self.set_catalog(self._catalog)
+        self.set_options(self._catalog)
         self.set_values(ValidationPanelValues())
 
     @property
-    def catalog(self) -> ValidationPanelCatalog:
+    def catalog(self) -> ValidationPanelOptions:
         return self._catalog
 
     @property
@@ -439,9 +445,13 @@ class ValidationPanel(QWidget):
 
         return ValidationLocalResult(issues=tuple(issues) + self._external_issues)
 
-    def set_catalog(self, catalog: ValidationPanelCatalog) -> None:
-        if not isinstance(catalog, ValidationPanelCatalog):
-            raise TypeError("catalog must be ValidationPanelCatalog")
+    def set_catalog(self, catalog: ValidationPanelOptions) -> None:
+        """Compatibility entry point for callers supplying presentation choices."""
+        self.set_options(catalog)
+
+    def set_options(self, catalog: ValidationPanelOptions) -> None:
+        if not isinstance(catalog, ValidationPanelOptions):
+            raise TypeError("catalog must be ValidationPanelOptions")
 
         previous = self.values() if hasattr(self, "mode_combo") else None
         self._catalog = catalog
@@ -1434,6 +1444,7 @@ __all__ = (
     "ValidationLocalIssue",
     "ValidationLocalResult",
     "ValidationPanel",
+    "ValidationPanelOptions",
     "ValidationPanelCatalog",
     "ValidationPanelValues",
 )

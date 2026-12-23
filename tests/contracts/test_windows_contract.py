@@ -422,6 +422,16 @@ def test_launchers_fail_actionably_when_the_local_environment_is_missing(
     repository = tmp_path / "GF Wordbench missing environment"
     repository.mkdir()
 
+    # The real launcher supports a PATH fallback. A missing-local-environment
+    # fixture must not start a user's installed GUI via that fallback.
+    command_processor = Path(os.environ["COMSPEC"]).resolve(strict=True)
+    isolated_env = os.environ.copy()
+    for name in tuple(isolated_env):
+        if name.upper() in {"PATH", "PYTHONPATH", "PYTHONHOME"}:
+            isolated_env.pop(name)
+    isolated_env["PATH"] = str(command_processor.parent)
+    assert shutil.which("gf-wordbench-gui.exe", path=isolated_env["PATH"]) is None
+
     for contract in _LAUNCHERS:
         launcher = repository / contract.path.name
         shutil.copy2(contract.path, launcher)
@@ -430,7 +440,8 @@ def test_launchers_fail_actionably_when_the_local_environment_is_missing(
                 os.environ.get("COMSPEC", "cmd.exe"),
                 launcher,
             ),
-            cwd=tmp_path,
+            cwd=repository,
+            env=isolated_env,
             check=False,
             capture_output=True,
             text=True,

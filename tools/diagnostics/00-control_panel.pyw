@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import webbrowser
+
 from pathlib import Path
 import subprocess
 import sys
@@ -84,8 +86,14 @@ class ControlPanel:
     def _build(self) -> None:
         outer = self.ttk.Frame(self.root, padding=12)
         outer.pack(fill="both", expand=True)
+        brand_row = self.ttk.Frame(outer)
+        brand_row.pack(fill="x")
+        self.ttk.Button(
+            brand_row, text="kOA · Open Wormhole", takefocus=True,
+            command=lambda: webbrowser.open_new_tab("http://127.0.0.1:47653/"),
+        ).pack(side="left", padx=(0, 12))
         self.ttk.Label(
-            outer,
+            brand_row,
             text="GF Wordbench Mini Diagnostics",
             font=("Segoe UI", 18, "bold"),
         ).pack(anchor="w")

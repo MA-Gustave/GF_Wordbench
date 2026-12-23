@@ -714,6 +714,7 @@ def probe_language_path(
             rgl_source_root=context.rgl_source_root,
             seed_files=context.source_inventory,
             base_requirements=context.gf_path_requirements,
+            source_selector=selector,
         )
         if entries:
             context = replace(context, gf_path_requirements=entries)
@@ -1168,6 +1169,7 @@ def _resolve_rgl_dependency_path_requirements(
     rgl_source_root: Path,
     seed_files: Sequence[Path] | Iterable[Path],
     base_requirements: Sequence[Path] | Iterable[Path] = (),
+    source_selector: LanguageSourceSelector,
 ) -> tuple[Path, ...]:
     """Enrich one bounded language GF path with reachable RGL dependencies.
 
@@ -1183,7 +1185,7 @@ def _resolve_rgl_dependency_path_requirements(
     if not rgl_source_root.is_dir():
         return _dedupe_dependency_paths((language_directory, *base_requirements))
 
-    module_index = _build_dependency_module_index(rgl_source_root)
+    module_index = _build_dependency_module_index(rgl_source_root, source_selector)
     queue: deque[Path] = deque()
     queued: set[str] = set()
     for seed in seed_files:
@@ -1244,21 +1246,16 @@ def _resolve_rgl_dependency_path_requirements(
     return _dedupe_dependency_paths(ordered)
 
 
-def _build_dependency_module_index(source_root: Path) -> dict[str, tuple[Path, ...]]:
+def _build_dependency_module_index(
+    source_root: Path, source_selector: LanguageSourceSelector,
+) -> dict[str, tuple[Path, ...]]:
+    """Index only sources selected by the injected, read-only selection port."""
     grouped: dict[str, list[Path]] = {}
-    count = 0
-    for directory, dirnames, filenames in os.walk(source_root, followlinks=False):
-        dirnames.sort(key=str.casefold)
-        filenames.sort(key=str.casefold)
-        root = Path(directory)
-        for filename in filenames:
-            if not filename.casefold().endswith(".gf"):
-                continue
-            count += 1
-            if count > _MAX_DEPENDENCY_INDEX_FILES:
-                return {name: tuple(paths) for name, paths in grouped.items()}
-            path = (root / filename).resolve(strict=False)
-            grouped.setdefault(path.stem, []).append(path)
+    selected, _excluded = source_selector.select_source_tree(
+        source_root, containment_root=source_root, max_files=_MAX_DEPENDENCY_INDEX_FILES,
+    )
+    for path in _normalize_inventory(selected, language_directory=source_root)[:_MAX_DEPENDENCY_INDEX_FILES]:
+        grouped.setdefault(path.stem, []).append(path)
     return {name: tuple(paths) for name, paths in grouped.items()}
 
 

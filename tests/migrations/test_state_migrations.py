@@ -63,7 +63,7 @@ def test_complete_supported_legacy_state_maps_to_path_resolved_shape() -> None:
     legacy = {
         # A former project root cannot be converted safely into a selected
         # language path without loading project configuration and inspecting the
-        # filesystem. Pure state migration therefore discards it.
+        # filesystem. Only an inert validation-profile candidate survives.
         "selected_project_root": r"C:\work\GF Wordbench",
         "selected_rgl_root": r"C:\gf\rgl",
         "selected_gf_exe": r"C:\gf\bin\gf.exe",
@@ -91,7 +91,7 @@ def test_complete_supported_legacy_state_maps_to_path_resolved_shape() -> None:
     assert migration.payload["schema_version"] == APP_STATE_SCHEMA_VERSION
     assert migration.payload["environment"] == {
         "last_selected_language_path": None,
-        "last_selected_validation_profile": None,
+        "last_selected_validation_profile": "C:/work/GF Wordbench/project/project.toml",
         "last_rgl_root": "C:/gf/rgl",
         "gf_executable": "C:/gf/bin/gf.exe",
         "output_root": "C:/work/runs",
@@ -112,18 +112,21 @@ def test_complete_supported_legacy_state_maps_to_path_resolved_shape() -> None:
         "summary_path": "C:/work/runs/run_001/summary.json",
         "status_message": "release validation completed",
     }
-    assert _warning_pairs(migration) == {("discarded_legacy_field", "selected_project_root")}
-    assert migration.discarded_fields == ("selected_project_root",)
+    assert _warning_pairs(migration) == {
+        ("legacy_project_root_mapped_to_profile_candidate", "selected_project_root"),
+        ("legacy_rgl_root_mapped_to_hint", "selected_rgl_root"),
+    }
+    assert migration.discarded_fields == ()
     assert migration.unknown_fields == ()
-    assert migration.consumed_fields == tuple(
-        sorted(set(legacy).difference({"selected_project_root"}))
-    )
+    assert migration.consumed_fields == tuple(sorted(legacy))
 
     state, warnings = parse_app_state(migration.payload, strict=False)
     validate_app_state(state)
     assert warnings == ()
     assert state.environment.last_selected_language_path is None
-    assert state.environment.last_selected_validation_profile is None
+    assert state.environment.last_selected_validation_profile == (
+        "C:/work/GF Wordbench/project/project.toml"
+    )
     assert state.environment.last_rgl_root == "C:/gf/rgl"
     assert state.selection.mode is ValidationMode.RELEASE
 
@@ -309,8 +312,9 @@ def test_path_migration_preserves_local_paths_without_resolving_filesystem() -> 
     assert selection["target_file"] == ""
     assert last_run["run_dir"] == "run_001"
     assert last_run["summary_path"] == "run_001/summary.json"
-    assert _warning_pairs(migration) == {("discarded_legacy_field", "selected_project_root")}
-    assert migration.discarded_fields == ("selected_project_root",)
+    assert _warning_pairs(migration) == set()
+    assert migration.discarded_fields == ()
+    assert "selected_project_root" in migration.consumed_fields
 
 
 @pytest.mark.parametrize(
@@ -384,11 +388,9 @@ def test_invalid_status_message_retains_default() -> None:
 
 def test_language_identity_runtime_and_evidence_fields_are_discarded() -> None:
     discarded = {
-        "selected_project_root": r"C:\workspace\project",
         "last_language_id": "Eng",
         "catalog_path": r"C:\workspace\rgl-language-catalog.json",
         "last_catalog_entry": "Eng",
-        "selected_scan_dir": "src",
         "selected_scan_glob": "*.gf",
         "selected_gf_path": ["src"],
         "selected_include_regex": ".*",
@@ -408,6 +410,8 @@ def test_language_identity_runtime_and_evidence_fields_are_discarded() -> None:
     }
     legacy = {
         **discarded,
+        "selected_scan_dir": "src",
+        "selected_project_root": r"C:\workspace\project",
         "future_extension": {"enabled": True},
         "selected_mode": "quick",
     }
@@ -419,14 +423,32 @@ def test_language_identity_runtime_and_evidence_fields_are_discarded() -> None:
 
     assert migration.discarded_fields == tuple(sorted(discarded))
     assert migration.unknown_fields == ("future_extension",)
-    assert migration.consumed_fields == ("selected_mode",)
+    assert migration.consumed_fields == ("selected_mode", "selected_project_root", "selected_scan_dir")
+    assert _warning_pairs(migration) == {
+        ("legacy_project_root_mapped_to_profile_candidate", "selected_project_root"),
+        ("legacy_scan_dir_mapped_to_language_candidate", "selected_scan_dir"),
+        *(("discarded_legacy_field", field) for field in discarded),
+    }
+    environment = migration.payload["environment"]
+    assert isinstance(environment, dict)
+    assert environment["last_selected_language_path"] == "src"
+    assert environment["last_selected_validation_profile"] == (
+        "C:/workspace/project/project/project.toml"
+    )
     assert {
         warning.field for warning in migration.warnings if warning.code == "discarded_legacy_field"
     } == set(discarded)
 
-    serialized = json.dumps(migration.payload, sort_keys=True)
-    for field in (*discarded, "future_extension"):
-        assert field not in serialized
+    # Compare complete keys, since "language" is part of
+    # "last_selected_language_path" in every canonical document.
+    keys: set[str] = set()
+
+    def collect_keys(obj: dict[str, object]) -> dict[str, object]:
+        keys.update(obj)
+        return obj
+
+    json.loads(json.dumps(migration.payload), object_hook=collect_keys)
+    assert keys.isdisjoint(set(discarded) | {"future_extension", "selected_project_root", "selected_scan_dir"})
 
 
 def test_migration_does_not_mutate_inputs_or_share_nested_values() -> None:
@@ -596,7 +618,9 @@ def test_repository_migrates_once_publishes_canonical_and_preserves_source(
     assert result.state.selection.timeout_sec == 75
     assert result.state.selection.no_compile is True
     assert result.state.environment.last_selected_language_path is None
-    assert result.state.environment.last_selected_validation_profile is None
+    assert result.state.environment.last_selected_validation_profile == (
+        "C:/workspace/project/project/project.toml"
+    )
     assert result.state.environment.last_rgl_root == "C:/gf/rgl"
     assert result.state.last_run.status_message == "migrated from legacy"
     assert any(diagnostic.code is StateDiagnosticCode.MIGRATED for diagnostic in result.diagnostics)

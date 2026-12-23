@@ -337,7 +337,7 @@ def test_real_gf_preserves_linguistic_unicode_through_scenario_and_normalization
     request = build_scenario_process_request(
         script,
         executable=executable,
-        args=(),
+        args=("--run",),
         working_directory=source_root,
         stdout_path=stdout_path,
         stderr_path=stderr_path,
@@ -374,7 +374,7 @@ def test_real_gf_preserves_linguistic_unicode_through_scenario_and_normalization
     assert result.output_limit_exceeded is False
     assert result.capture_complete is True
     assert result.executable == executable
-    assert result.args == ()
+    assert result.args == ("--run",)
     assert result.cwd == source_root
     assert result.stdout_path == stdout_path
     assert result.stderr_path == stderr_path
@@ -391,7 +391,7 @@ def test_real_gf_preserves_linguistic_unicode_through_scenario_and_normalization
         (_SECTION_ID,),
         raw_output_path=stdout_path,
     )
-    assert markers.valid is True
+    assert markers.valid is True, f"GF output: {stdout!r}"
     assert markers.complete is True
     assert tuple(map(str, markers.completed_section_ids)) == (_SECTION_ID,)
     assert markers.raw_output_path == stdout_path

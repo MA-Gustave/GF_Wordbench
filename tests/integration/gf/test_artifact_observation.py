@@ -24,7 +24,7 @@ pytestmark = pytest.mark.gf
 
 _CANONICAL_GF_EXECUTABLE_ENV: Final = "GF_WORDBENCH_GF_EXECUTABLE"
 _GF_EXECUTABLE_ENV_NAMES: Final[tuple[str, ...]] = tuple(
-    dict.fromkeys((_CANONICAL_GF_EXECUTABLE_ENV, GF_EXECUTABLE_ENV))
+    dict.fromkeys(("GF_WORDBENCH_TEST_GF_EXE", _CANONICAL_GF_EXECUTABLE_ENV, GF_EXECUTABLE_ENV))
 )
 _FIXTURE_MODULE: Final = "ArtifactObservationProbe"
 _FIXTURE_SOURCE: Final = """abstract ArtifactObservationProbe = {

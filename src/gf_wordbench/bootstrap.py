@@ -84,6 +84,7 @@ from gf_wordbench.kernel.ids import RunId, validate_run_id
 from gf_wordbench.kernel.paths import normalize_environment_path
 from gf_wordbench.kernel.serialization import ProducerInfo
 from gf_wordbench.kernel.statuses import TargetKind, ValidationMode
+from gf_wordbench.projects.languages.models import LanguageProbeRequest, LanguageProbeResult
 from gf_wordbench.projects.models import ProjectConfig
 from gf_wordbench.projects.paths import PROJECT_CONFIG_FILENAME
 from gf_wordbench.projects.policies import enforce_project_invariants
@@ -1268,8 +1269,6 @@ def build_scenario_check_application(
 
 
 def _run_language_probe(request: object) -> object:
-    from gf_wordbench.projects.languages.public import probe_language_path
-
     selected_path = _check_required_path_value(
         request,
         names=("language_path", "selected_path", "path"),
@@ -1290,7 +1289,7 @@ def _run_language_probe(request: object) -> object:
         maximum=256,
     )
 
-    result = probe_language_path(
+    result = probe_startup_language(
         selected_path,
         explicit_rgl_root=explicit_rgl_root,
         max_ancestor_depth=max_ancestor_depth,
@@ -1555,9 +1554,7 @@ def _check_resolved_language_context(
         maximum=256,
     )
 
-    from gf_wordbench.projects.languages.public import probe_language_path
-
-    result = probe_language_path(
+    result = probe_startup_language(
         selected_path,
         explicit_rgl_root=explicit_rgl_root,
         max_ancestor_depth=max_ancestor_depth,
@@ -1858,6 +1855,33 @@ def resolve_run_configuration(
     """Return the authoritative immutable RunConfig without allocating paths."""
 
     return _prepare(request, services or BootstrapServices()).run_config
+
+
+def read_startup_environment() -> EnvironmentOverrides:
+    """Read raw startup overrides through the canonical environment owner."""
+    return read_environment()
+
+
+def resolve_startup_configuration(
+    request: ConfigurationResolutionRequest,
+) -> ConfigurationResolution:
+    """Resolve the GUI's explicit language context without allocating a run."""
+    return resolve_configuration(request)
+
+
+def open_application_state(*, workspace_root: Path) -> StateRepository:
+    """Compose the state repository for interactive startup."""
+    return StateRepository(workspace_root=workspace_root)
+
+
+def probe_startup_language(
+    request: LanguageProbeRequest | PathInput, **kwargs: object,
+) -> LanguageProbeResult:
+    """Compose the language probe with the canonical recursive selection service."""
+    from gf_wordbench.projects.languages.public import probe_language_path
+    from gf_wordbench.validation.selection.service import SelectionService
+
+    return probe_language_path(request, source_selector=SelectionService(), **kwargs)
 
 
 def load_active_project(
@@ -2705,6 +2729,10 @@ __all__ = (
     "build_project_check_application",
     "build_scenario_check_application",
     "load_active_project",
+    "open_application_state",
+    "probe_startup_language",
+    "read_startup_environment",
+    "resolve_startup_configuration",
     "preview_run",
     "resolve_run_configuration",
 )

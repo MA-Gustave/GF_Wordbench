@@ -1,8 +1,8 @@
 """Defluens multilingual batch: integration using a fake GF shell, never language certification."""
 from __future__ import annotations
+from collections.abc import Callable
 import json
 from pathlib import Path
-import sys
 from zipfile import ZipFile
 
 import pytest
@@ -12,10 +12,9 @@ from gf_wordbench.practical.batch import (_select_languages, check_campaign, run
 from gf_wordbench.practical.pilot import LANGUAGE_DIRECTORIES
 
 
-def _fake_gf(tmp_path: Path) -> Path:
-    exe = tmp_path/'engine'/'gf'
-    exe.parent.mkdir(exist_ok=True)
-    exe.write_text('#!'+sys.executable+'\n'
+def _fake_gf(tmp_path: Path, fake_gf: Callable[[Path, str], Path]) -> Path:
+    return fake_gf(
+        tmp_path / "engine" / "gf",
         'import sys\n'
         'for line in sys.stdin:\n'
         ' if line.startswith("ps "):\n'
@@ -23,9 +22,8 @@ def _fake_gf(tmp_path: Path) -> Path:
         ' elif line.startswith("l -lang="):\n'
         '  print("sample output awaiting human review")\n'
         ' elif line.strip()=="q":\n'
-        '  break\n',encoding='utf-8')
-    exe.chmod(0o755)
-    return exe
+        '  break\n',
+    )
 
 
 def _fake_rgl(tmp_path:Path, codes:tuple[str,...]) -> Path:
@@ -54,9 +52,9 @@ def test_language_selection_and_validation():
         _select_languages(['Kal'])
 
 
-def test_smoke_campaign_generates_combined_zip_and_unverified_status(tmp_path):
+def test_smoke_campaign_generates_combined_zip_and_unverified_status(tmp_path, fake_gf):
     codes=('Eng','Fre','Sqi')
-    result=run_campaign(languages=codes,gf_executable=_fake_gf(tmp_path),
+    result=run_campaign(languages=codes,gf_executable=_fake_gf(tmp_path, fake_gf),
                         rgl_root=_fake_rgl(tmp_path,codes),output_root=tmp_path/'downloads',
                         mode='smoke',timeout_sec=10,max_minutes=2)
     assert result['status']=='completed_unverified'
@@ -82,9 +80,9 @@ def test_smoke_campaign_generates_combined_zip_and_unverified_status(tmp_path):
         assert not any(n.endswith('.gfo') or n.endswith('.zip') for n in names)
 
 
-def test_failed_language_does_not_stop_next_one(tmp_path):
+def test_failed_language_does_not_stop_next_one(tmp_path, fake_gf):
     codes=('Eng','Fre','Sqi')
-    result=run_campaign(languages=codes,gf_executable=_fake_gf(tmp_path),
+    result=run_campaign(languages=codes,gf_executable=_fake_gf(tmp_path, fake_gf),
                         rgl_root=_fake_rgl(tmp_path,('Eng','Sqi')),
                         output_root=tmp_path/'downloads',mode='smoke',timeout_sec=10,max_minutes=2)
     assert [e['status'] for e in result['entries']]==['candidate_for_review','setup_error','candidate_for_review']
@@ -93,9 +91,9 @@ def test_failed_language_does_not_stop_next_one(tmp_path):
     assert Path(result['archive_path']).exists()
 
 
-def test_full_campaign_runs_all_15_per_language(tmp_path):
+def test_full_campaign_runs_all_15_per_language(tmp_path, fake_gf):
     codes=('Eng','Sqi')
-    result=run_campaign(languages=codes,gf_executable=_fake_gf(tmp_path),
+    result=run_campaign(languages=codes,gf_executable=_fake_gf(tmp_path, fake_gf),
                         rgl_root=_fake_rgl(tmp_path,codes),
                         output_root=tmp_path/'downloads',mode='full',timeout_sec=10,max_minutes=2)
     assert len(result['entries'])==2
@@ -105,9 +103,9 @@ def test_full_campaign_runs_all_15_per_language(tmp_path):
         assert entry['scenarios_attempted']==15
 
 
-def test_campaign_refuses_output_inside_rgl_or_gf_installation(tmp_path):
+def test_campaign_refuses_output_inside_rgl_or_gf_installation(tmp_path, fake_gf):
     codes=('Eng',)
-    gf=_fake_gf(tmp_path)
+    gf=_fake_gf(tmp_path, fake_gf)
     rgl=_fake_rgl(tmp_path,codes)
     with pytest.raises(ValueError,match='outside protected sources'):
         run_campaign(languages=codes,gf_executable=gf,rgl_root=rgl,

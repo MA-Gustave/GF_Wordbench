@@ -18,11 +18,14 @@ from typing import Final
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
-from gf_wordbench.bootstrap import load_active_project
-from gf_wordbench.config.environment import GF_EXECUTABLE_ENV, OUTPUT_ROOT_ENV
+from gf_wordbench.bootstrap import (
+    build_framework_defaults,
+    load_active_project,
+    read_startup_environment,
+    resolve_startup_configuration,
+)
 from gf_wordbench.config.models import ConfigurationResolutionRequest, ValidationTarget
 from gf_wordbench.config.precedence import ConfigurationSource
-from gf_wordbench.config.resolver import resolve_configuration
 from gf_wordbench.entrypoints.gui.dialogs import DialogService, error_presentation_from_exception
 from gf_wordbench.kernel.events import ProgressEvent
 from gf_wordbench.kernel.statuses import TargetKind, ValidationMode
@@ -36,7 +39,7 @@ from .panels.project import LanguageContextPanel
 from .panels.validation import (
     ValidationChoice,
     ValidationPanel,
-    ValidationPanelCatalog,
+    ValidationPanelOptions,
     ValidationPanelValues,
 )
 from .view_model import LanguageView, language_view_from_context
@@ -176,7 +179,7 @@ class PathResolvedMainGuiRuntime:
         )
         profile = self._validation_profile
         if profile is None:
-            panel.set_catalog(ValidationPanelCatalog(targets=target_choices))
+            panel.set_options(ValidationPanelOptions(targets=target_choices))
         else:
             checkpoints = tuple(
                 ValidationChoice(
@@ -196,8 +199,8 @@ class PathResolvedMainGuiRuntime:
                 )
                 for scenario_id in (*required, *optional)
             )
-            panel.set_catalog(
-                ValidationPanelCatalog(
+            panel.set_options(
+                ValidationPanelOptions(
                     targets=target_choices,
                     checkpoints=checkpoints,
                     scenarios=scenarios,
@@ -443,7 +446,6 @@ class PathResolvedMainGuiRuntime:
             raise ValueError("Quick target is required")
         if values.mode not in {ValidationMode.QUICK, ValidationMode.DIAGNOSTIC}:
             raise ValueError("Path-resolved execution supports Quick and Diagnostic")
-        from gf_wordbench.config.defaults import build_framework_defaults
 
         if values.mode is ValidationMode.DIAGNOSTIC and values.target_file is None:
             target = ValidationTarget(TargetKind.PROJECT, None)
@@ -466,7 +468,7 @@ class PathResolvedMainGuiRuntime:
             "no_compile": values.no_compile if values.mode is ValidationMode.DIAGNOSTIC else False,
             "emit_cpu_stats": values.emit_cpu_stats,
         }
-        resolution = resolve_configuration(
+        resolution = resolve_startup_configuration(
             ConfigurationResolutionRequest(
                 defaults=build_framework_defaults(),
                 language_context=self._context,
@@ -748,7 +750,7 @@ def _discover_validation_profile(context: ResolvedLanguageContext) -> ProjectCon
 
 
 def _initial_gf_executable() -> Path | None:
-    configured = os.environ.get(GF_EXECUTABLE_ENV, "").strip()
+    configured = (read_startup_environment().gf_executable or "").strip()
     if configured:
         candidate = Path(configured).expanduser().resolve(strict=False)
         if _is_gf_executable(candidate):
@@ -792,7 +794,7 @@ def _workspace_default_gf_executable(
 
 
 def _initial_output_root() -> Path:
-    configured = os.environ.get(OUTPUT_ROOT_ENV, "").strip()
+    configured = (read_startup_environment().output_root or "").strip()
     if configured:
         return Path(configured).expanduser().resolve(strict=False)
     repository_root = Path(__file__).resolve().parents[4]

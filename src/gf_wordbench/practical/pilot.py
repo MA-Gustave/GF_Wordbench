@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 from gf_wordbench.practical.coverage import load_profile, selected_scenario_ids
 from gf_wordbench.validation.scenarios.parser import parse_scenario_text
-from gf_wordbench.validation.scenarios.profile_catalog import _verified_input_paths, _expected_sections
+from gf_wordbench.validation.scenarios.profile_catalog import verified_input_paths, expected_sections
 from gf_wordbench.validation.scenarios.execution import (
     ScenarioScriptInput, prepare_and_execute_scenario,
 )
@@ -72,14 +72,14 @@ def _validate_pilot(language: str, *, pilots_root: Path | None = None, practical
         parsed = parse_scenario_text(contents, scenario_id=sid, source_path=path)
         if not parsed.valid:
             raise ValueError(f'{sid}: invalid GF script: ' + '; '.join(str(x.code) for x in parsed.issues))
-        locked = _verified_input_paths(contents, project_root=root)
+        locked = verified_input_paths(contents, project_root=root)
         if len(locked) != 2:
             raise ValueError(f'{sid}: expected exactly two locked GF inputs')
         for relative in locked:
             source = (root / relative).resolve(strict=True)
             if not source.is_relative_to(root) or source.is_symlink():
                 raise ValueError(f'{sid}: source escapes pilot root')
-        if _expected_sections(contents,scenario_id=sid) != ('linearize',):
+        if expected_sections(contents,scenario_id=sid) != ('linearize',):
             raise ValueError(f'{sid}: incomplete linearization section')
         if _sha256(path) != entry['script_sha256']:
             raise ValueError(f'{sid}: script differs from locked manifest')

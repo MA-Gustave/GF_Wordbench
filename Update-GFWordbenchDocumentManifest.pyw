@@ -18,6 +18,8 @@ Principes :
 
 from __future__ import annotations
 
+import webbrowser
+
 import datetime as dt
 import hashlib
 import json
@@ -397,6 +399,10 @@ class ManifestUpdaterApplication(tk.Tk):
         )
         repository_frame.pack(fill=tk.X)
 
+        ttk.Button(
+            repository_frame, text="kOA · Ouvrir Wormhole", takefocus=True,
+            command=lambda: webbrowser.open_new_tab("http://127.0.0.1:47653/"),
+        ).pack(side="left", padx=(0, 12))
         ttk.Entry(
             repository_frame,
             textvariable=self.repository_var,

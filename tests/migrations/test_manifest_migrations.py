@@ -6,7 +6,8 @@ import copy
 from datetime import UTC, datetime, timedelta, timezone
 import hashlib
 from pathlib import Path
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
+from unittest.mock import patch
 from collections.abc import Mapping
 from typing import Any, cast
 
@@ -538,6 +539,64 @@ def test_symlink_artifact_is_rejected_when_supported(tmp_path: Path) -> None:
     assert migration.document is None
     assert migration.result.losses == (
         "Manifest migration accepts regular non-symlink files only: link.txt.",
+    )
+
+
+@pytest.mark.parametrize("absolute", [False, True])
+@pytest.mark.parametrize("kind", ["parent", "file", "broken", "loop"])
+def test_manifest_rejects_links_before_resolution(
+    tmp_path: Path, absolute: bool, kind: str
+) -> None:
+    root = tmp_path.resolve()
+    folder = root / "folder"
+    folder.mkdir()
+    target = _write(folder / "target.txt", b"target")
+    alias = root / "alias"
+    destination = {"file": target, "parent": folder, "broken": root / "missing", "loop": alias}
+    try:
+        alias.symlink_to(destination[kind], target_is_directory=kind == "parent")
+    except (NotImplementedError, OSError):
+        pytest.skip("Symlink creation is unavailable in this environment.")
+    artifact = alias / target.name if kind == "parent" else alias
+    relative = artifact.relative_to(root).as_posix()
+    migration = migrate_manifest_document(
+        None,
+        run_root=root,
+        run_id=_RUN_ID,
+        artifact_paths=(str(artifact) if absolute else relative,),
+        generated_at=_TIMESTAMP,
+    )
+    assert migration.result.status is MigrationStatus.BLOCKED
+    assert migration.document is None
+    assert migration.result.losses == (
+        f"Manifest migration accepts regular non-symlink files only: {relative}.",
+    )
+    assert target.read_bytes() == b"target"
+
+
+def test_manifest_rejects_reparse_parent_without_requiring_link_privileges(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path.resolve()
+    folder = root / "folder"
+    path = _write(folder / "target.txt", b"unchanged")
+    mode = folder.stat().st_mode
+    original = Path.lstat
+
+    def synthetic_lstat(item: Path) -> object:
+        if item == folder:
+            return SimpleNamespace(st_mode=mode, st_file_attributes=0x0400)
+        return original(item)
+
+    with patch.object(Path, "lstat", synthetic_lstat):
+        migration = migrate_manifest_document(
+            None, run_root=root, run_id=_RUN_ID,
+            artifact_paths=(str(path),), generated_at=_TIMESTAMP,
+        )
+    assert migration.result.status is MigrationStatus.BLOCKED
+    assert migration.document is None
+    assert migration.result.losses == (
+        "Manifest migration accepts regular non-symlink files only: folder/target.txt.",
     )
 
 

@@ -58,19 +58,19 @@ def _write_valid_fixture(source_root: Path) -> Path:
     concrete_source = source_root / "CompileSuccessEng.gf"
 
     abstract_source.write_text(
-        """abstract CompileSuccess = {\n"
+        "abstract CompileSuccess = {\n"
         "  flags startcat = Utt ;\n"
         "  cat Utt ;\n"
         "  fun Greeting : Utt ;\n"
-        "}\n""",
+        "}\n",
         encoding="utf-8",
         newline="\n",
     )
     concrete_source.write_text(
-        """concrete CompileSuccessEng of CompileSuccess = {\n"
+        "concrete CompileSuccessEng of CompileSuccess = {\n"
         "  lincat Utt = Str ;\n"
         "  lin Greeting = \"hello\" ;\n"
-        "}\n""",
+        "}\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -161,7 +161,7 @@ def test_real_gf_compiles_valid_module_and_records_fresh_artifact(
     result = run_process(request)
 
     assert result.execution_state is ExecutionState.COMPLETED
-    assert result.exit_code == 0
+    assert result.exit_code == 0, (stdout_path.read_text(encoding="utf-8", errors="replace"), stderr_path.read_text(encoding="utf-8", errors="replace"))
     assert result.pid is not None
     assert result.capture_complete is True
     assert result.output_limit_exceeded is False

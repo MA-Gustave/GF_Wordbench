@@ -3,10 +3,11 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 import inspect
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Final, Protocol, TypeVar, cast
 
 from gf_wordbench.kernel.errors import ScenarioExecutionError
+from gf_wordbench.kernel.paths import PathInput
 from gf_wordbench.kernel.statuses import (
     DiagnosticClass,
     ErrorKind,
@@ -19,7 +20,6 @@ if TYPE_CHECKING:
     from gf_wordbench.infrastructure.process.termination import (
         CancellationToken,
     )
-    from gf_wordbench.runs.models.paths import RunPaths
 
     from .models import ScenarioResult, ScenarioSpec
 
@@ -40,6 +40,16 @@ _PROFILE_SURFACE_DIAGNOSTIC_PRIORITY: Final[int] = 40
 _REQUIRE_NONEMPTY_CASES_TAG: Final[str] = "require-nonempty-cases"
 _FORBID_VISIBLE_BIND_TAG: Final[str] = "forbid-visible-bind"
 _T = TypeVar("_T")
+
+
+class _ScenarioRunPaths(Protocol):
+    def require_owned_path(
+        self, value: PathInput, *, role: str = ...
+    ) -> Path: ...
+
+    def relative_path(
+        self, value: PathInput, *, role: str = ...
+    ) -> PurePosixPath: ...
 
 
 class _ExecutionEvidence(Protocol):
@@ -141,7 +151,7 @@ class _ScenarioInterpretation:
 def run_scenario(
     spec: ScenarioSpec,
     run_config: RunConfig,
-    run_paths: RunPaths,
+    run_paths: _ScenarioRunPaths,
     *,
     cancellation_token: CancellationToken | None = None,
 ) -> ScenarioResult:
@@ -461,7 +471,7 @@ def run_scenario(
 def run_scenarios(
     spec: Sequence[ScenarioSpec],
     run_config: RunConfig,
-    run_paths: RunPaths,
+    run_paths: _ScenarioRunPaths,
     *,
     cancellation_token: CancellationToken | None = None,
 ) -> list[ScenarioResult]:
@@ -1049,7 +1059,7 @@ def _validate_inputs(
 def _validate_execution_evidence(
     execution: _ExecutionEvidence,
     *,
-    run_paths: RunPaths,
+    run_paths: _ScenarioRunPaths,
 ) -> None:
     if not isinstance(execution.execution_state, ExecutionState):
         raise TypeError("execution_state must be an ExecutionState")
@@ -1124,7 +1134,7 @@ def _validate_assertion_evaluations(
 def _validate_gold_evaluation(
     evaluation: _GoldEvaluation,
     *,
-    run_paths: RunPaths,
+    run_paths: _ScenarioRunPaths,
 ) -> None:
     if evaluation.match not in (True, False, None):
         raise TypeError("gold match must be bool or None")

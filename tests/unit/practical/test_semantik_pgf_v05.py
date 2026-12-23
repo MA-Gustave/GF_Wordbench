@@ -13,14 +13,12 @@ MODULE=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-def test_stage_hashes_and_backup_without_fake_release(tmp_path):
+def test_stage_hashes_and_backup_without_fake_release(tmp_path, fake_gf):
     profile=tmp_path/'sa'/'profiles'/'konstellation-explorer-3'
     profile.mkdir(parents=True)
     for file in MODULE.SOURCE_FILES:
         (profile/file).write_text('fixture-'+file,encoding='utf-8')
-    gf=tmp_path/'gf'
-    gf.write_text('#!/usr/bin/env python3\nfrom pathlib import Path\nPath("Konstellation.pgf").write_bytes(b"STUB-NOT-A-COMPILED-PGF")\n')
-    gf.chmod(0o755)
+    gf = fake_gf(tmp_path / 'gf', 'from pathlib import Path\nPath("Konstellation.pgf").write_bytes(b"STUB-NOT-A-COMPILED-PGF")\n')
     target=tmp_path/'candidate'
     first=MODULE.build(sa_root=tmp_path/'sa',gf_exe=gf,destination=target)
     assert first['pgf_compiled'] is True and first['released'] is False and first['activated'] is False

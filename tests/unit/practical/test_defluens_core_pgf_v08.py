@@ -12,7 +12,7 @@ mod=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 @pytest.mark.parametrize('language,profile,concrete', [('fr',mod.CORE_FR,'DefluensCoreFre'),('en',mod.CORE_EN,'DefluensCoreEng')])
-def test_typed_candidate_builder_stages_immutable_artifacts(language,profile,concrete,tmp_path):
+def test_typed_candidate_builder_stages_immutable_artifacts(language,profile,concrete,tmp_path, fake_gf):
     sa=tmp_path/'sa';source=sa/'profiles'/mod.CORE_SOURCE;source.mkdir(parents=True)
     for fn in [mod.CORE_ABSTRACT+'.gf',concrete+'.gf',
                f'bridge.{language}.json',f'lexicon.{language}.json',
@@ -21,9 +21,7 @@ def test_typed_candidate_builder_stages_immutable_artifacts(language,profile,con
     rgl=tmp_path/'rgl'
     for sub in ('api','abstract', 'english' if language=='en' else 'french','common','prelude',*(() if language=='en' else ('romance',))):
         (rgl/'src'/sub).mkdir(parents=True,exist_ok=True)
-    gf=tmp_path/'gf'
-    gf.write_text('#!/usr/bin/env python3\nfrom pathlib import Path\nPath("DefluensCore.pgf").write_bytes(b"FAKE-GF-DOES-NOT-CERTIFY-LINGUISTICS")\n')
-    gf.chmod(0o755)
+    gf = fake_gf(tmp_path / 'gf', 'from pathlib import Path\nPath("DefluensCore.pgf").write_bytes(b"FAKE-GF-DOES-NOT-CERTIFY-LINGUISTICS")\n')
     result=mod.build(sa_root=sa,gf_exe=gf,rgl_root=rgl,destination=tmp_path/'out',profile_id=profile)
     assert result['pgf_compiled'] and not result['released'] and result['language']==language
     lock=json.loads((tmp_path/'out/pipeline.lock.json').read_text())

@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import shutil
-import sys
 from zipfile import ZipFile
 
 import pytest
@@ -39,18 +38,15 @@ def test_modified_gf_source_rejected_before_run(tmp_path):
         _validate_pilot('Eng',pilots_root=copy.parent)
 
 
-def test_pilot_generates_candidate_not_verified_with_fake_gf(tmp_path):
+def test_pilot_generates_candidate_not_verified_with_fake_gf(tmp_path, fake_gf):
     import gf_wordbench.practical.pilot as pilot
-    mock_gf=tmp_path/'engine'/'gf'
-    mock_gf.parent.mkdir()
-    mock_gf.write_text('#!'+sys.executable+'\n'
+    mock_gf = fake_gf(tmp_path / 'engine' / 'gf',
         'import sys\n'
         'for line in sys.stdin:\n'
         ' if line.startswith("ps "):\n'
         '  print(line.split("\\\"",2)[1])\n'
         ' elif line.startswith("l -lang="):\n'
-        '  print("Mira is ready")\n', encoding='utf-8')
-    mock_gf.chmod(0o755)
+        '  print("Mira is ready")\n')
     rgl=tmp_path/'rgl'; (rgl/'src/english').mkdir(parents=True)
     outcome=run_pilot('Eng',gf_executable=mock_gf,rgl_root=rgl,output_root=tmp_path/'results',
                       scenarios=('factual-present',),timeout_sec=10,export_zip=True)
@@ -106,18 +102,15 @@ def test_six_failing_probe_patterns_are_fixed_and_sha_locked(lang):
     assert quantity.count('(') == quantity.count(')')
 
 
-def test_gf_error_between_markers_is_not_review_candidate(tmp_path):
+def test_gf_error_between_markers_is_not_review_candidate(tmp_path, fake_gf):
     """The reported GF process can return 0 even when module compilation fails."""
-    mock_gf=tmp_path/'engine'/'gf'
-    mock_gf.parent.mkdir()
-    mock_gf.write_text('#!'+sys.executable+'\n'
+    mock_gf = fake_gf(tmp_path / 'engine' / 'gf',
         'import sys\n'
         'for line in sys.stdin:\n'
         ' if line.startswith("ps "):\n'
         '  print(line.split("\\\"",2)[1])\n'
         ' elif line.startswith("l -lang="):\n'
-        '  print("empty grammar, no abstract")\n', encoding='utf-8')
-    mock_gf.chmod(0o755)
+        '  print("empty grammar, no abstract")\n')
     rgl=tmp_path/'rgl'; (rgl/'src/english').mkdir(parents=True)
     outcome=run_pilot('Eng',gf_executable=mock_gf,rgl_root=rgl,
                       output_root=tmp_path/'results',scenarios=('quantity',),

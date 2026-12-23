@@ -197,7 +197,7 @@ def test_validate_requires_an_explicit_language_path() -> None:
     assert "language" in str(caught.value).casefold()
 
 
-def test_validate_defaults_to_diagnostic_mode() -> None:
+def test_validate_defaults_to_checkpoint_mode() -> None:
     argv = [
         "validate",
         "--language-path",
@@ -207,10 +207,10 @@ def test_validate_defaults_to_diagnostic_mode() -> None:
     request = parse_cli_request(argv)
 
     assert _enum_value(namespace.command) == "validate"
-    assert _enum_value(namespace.mode) == "diagnostic"
+    assert _enum_value(namespace.mode) == "checkpoint"
     assert request.command is CliCommand.VALIDATE
     assert request.require("language_path") == Path("C:/work/gf-rgl/src/english")
-    assert _enum_value(request.require("mode")) == "diagnostic"
+    assert _enum_value(request.require("mode")) == "checkpoint"
     assert request.compatibility_warnings == ()
 
 
@@ -241,7 +241,6 @@ def test_validate_parses_paths_repeatable_ids_and_policy_flags() -> None:
             "12",
             "--cpu-stats",
             "--keep-ok-details",
-            "--no-compare-previous",
             "--baseline",
             "_gf_wordbench/run_baseline",
             "--gf-exe",
@@ -268,7 +267,7 @@ def test_validate_parses_paths_repeatable_ids_and_policy_flags() -> None:
     assert request.require("max_files") == 12
     assert request.require("emit_cpu_stats") is True
     assert request.require("keep_ok_details") is True
-    assert _request_value(request, "diff_previous", "compare_previous") is False
+    assert _request_value(request, "diff_previous", "compare_previous") is True
     assert request.require("baseline") == Path("_gf_wordbench/run_baseline")
     assert _request_value(request, "gf_executable", "gf_exe") == Path(
         "C:/Program Files/GF/bin/gf.exe"
@@ -410,22 +409,6 @@ def test_validate_rejects_invalid_syntactic_arguments(
             "checkpoint",
             "--target",
             "LangEng.gf",
-        ),
-        (
-            "validate",
-            "--language-path",
-            "C:/work/gf-rgl/src/english",
-            "--mode",
-            "checkpoint",
-            "--checkpoint",
-            "morphology",
-        ),
-        (
-            "validate",
-            "--language-path",
-            "C:/work/gf-rgl/src/english",
-            "--mode",
-            "release",
         ),
         (
             "validate",

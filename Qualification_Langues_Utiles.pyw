@@ -6,6 +6,8 @@ never rewrites scenario manifests and never labels candidates as certified.
 """
 from __future__ import annotations
 
+import webbrowser
+
 from datetime import datetime
 import json
 import os
@@ -275,6 +277,10 @@ class QualificationWindow:
         page.pack(fill="both", expand=True)
         header = tk.Frame(page, bg=NAVY, padx=17, pady=12)
         header.pack(fill="x")
+        ttk.Button(
+            header, text="kOA · Ouvrir Wormhole", takefocus=True,
+            command=lambda: webbrowser.open_new_tab("http://127.0.0.1:47653/"),
+        ).pack(side="left", padx=(0, 12))
         tk.Label(header, text="GF WordBench  /  Qualification utile", bg=NAVY, fg="white",
                  font=("Segoe UI", 18, "bold")).pack(anchor="w")
         tk.Label(header, text="14 langues retenues par défaut · 15 capacités utiles · 5 facultatives exclues · candidats non certifiés",

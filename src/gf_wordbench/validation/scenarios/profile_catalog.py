@@ -16,7 +16,7 @@ from gf_wordbench.projects.paths import ProjectPaths
 
 from .models import ScenarioComparisonPolicy, ScenarioSpec
 
-__all__ = ("build_profile_scenario_catalog",)
+__all__ = ("build_profile_scenario_catalog", "verified_input_paths", "expected_sections")
 
 _INPUT_LOCK_RE: Final[re.Pattern[str]] = re.compile(
     r"^-- GF_WORDBENCH_INPUT_SHA256 (?P<sha>[0-9a-f]{64}) (?P<path>[^\r\n]+)$"
@@ -56,8 +56,8 @@ def build_profile_scenario_catalog(
         if not script_text.endswith("\n"):
             raise ValueError(f"scenario script must end with a newline: {scenario_id}")
 
-        input_paths = _verified_input_paths(script_text, project_root=paths.root)
-        sections = _expected_sections(script_text, scenario_id=scenario_id)
+        input_paths = verified_input_paths(script_text, project_root=paths.root)
+        sections = expected_sections(script_text, scenario_id=scenario_id)
         gold_abs = paths.gold_dir / f"{scenario_id}.gold"
         if gold_abs.is_file():
             gold_path = gold_abs.relative_to(paths.root)
@@ -120,7 +120,8 @@ def _working_directory_for_inputs(
         return next(iter(parents))
     return project_root.resolve(strict=True)
 
-def _verified_input_paths(text: str, *, project_root: Path) -> tuple[Path, ...]:
+def verified_input_paths(text: str, *, project_root: Path) -> tuple[Path, ...]:
+    """Return the scenario-declared input paths after existing owner checks."""
     declared: list[Path] = []
     for line in text.splitlines():
         match = _INPUT_LOCK_RE.fullmatch(line.strip())
@@ -149,7 +150,8 @@ def _verified_input_paths(text: str, *, project_root: Path) -> tuple[Path, ...]:
     return tuple(declared)
 
 
-def _expected_sections(text: str, *, scenario_id: str) -> tuple[str, ...]:
+def expected_sections(text: str, *, scenario_id: str) -> tuple[str, ...]:
+    """Return the ordered, paired section declarations for a scenario."""
     begun: list[str] = []
     ended: list[str] = []
     for line in text.splitlines():

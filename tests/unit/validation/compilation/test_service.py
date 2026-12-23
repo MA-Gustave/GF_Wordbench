@@ -217,7 +217,7 @@ class _CancelAfterBuildBuilder(_RequestBuilder):
         *,
         clean_build: bool,
     ) -> CompileRequest:
-        request = super().build(target, clean_build=clean_build)
+        request = super(_CancelAfterBuildBuilder, self).build(target, clean_build=clean_build)
         self.token.cancelled = True
         return request
 

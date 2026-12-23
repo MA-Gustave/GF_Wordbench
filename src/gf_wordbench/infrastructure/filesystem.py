@@ -45,7 +45,10 @@ def resolve_existing(path: PathInput) -> Path:
     candidate = _absolute_path(path)
     try:
         return candidate.resolve(strict=True)
-    except RuntimeError as exc:
+    except (RuntimeError, OSError) as exc:
+        if isinstance(exc, OSError) and getattr(exc, "winerror", None) != 1921:
+            raise
+        # Windows reports a link loop as ERROR_CANT_RESOLVE_FILENAME.
         raise OSError(
             errno.ELOOP,
             "filesystem path contains a symbolic-link loop",

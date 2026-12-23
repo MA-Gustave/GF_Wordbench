@@ -537,7 +537,7 @@ def _require_path_part(value: object, *, field: str) -> str:
 
     windows_path = PureWindowsPath(text)
     path = Path(text)
-    if path.is_absolute() or windows_path.is_absolute() or windows_path.drive:
+    if path.is_absolute() or windows_path.anchor:
         raise ValueError(f"{field} must not contain a machine-local absolute path.")
     if "$" in text or "%" in text:
         raise ValueError(f"{field} must not embed environment-variable syntax.")

@@ -8,6 +8,8 @@ application services used by the command-line entrypoint.
 
 from __future__ import annotations
 
+import webbrowser
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum, unique
@@ -323,6 +325,13 @@ class MainWindow(QMainWindow):
         frame.setFrameShape(QFrame.Shape.NoFrame)
         layout = QHBoxLayout(frame)
         layout.setContentsMargins(2, 0, 2, 0)
+
+        wormhole = QPushButton("kOA", frame)
+        wormhole.setAccessibleName("Open Wormhole")
+        wormhole.setToolTip("Open Wormhole")
+        wormhole.setAutoDefault(False)
+        wormhole.clicked.connect(lambda: webbrowser.open_new_tab("http://127.0.0.1:47653/"))
+        layout.addWidget(wormhole)
 
         self._title_label = QLabel(frame)
         self._title_label.setObjectName("applicationTitleLabel")

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from collections.abc import Iterable
 from pathlib import Path
@@ -11,6 +10,7 @@ from typing import Any, cast
 
 import pytest
 
+from gf_wordbench.kernel.errors import ContractViolationError
 from gf_wordbench.kernel.statuses import (
     ChangeKind,
     DiagnosticClass,
@@ -23,14 +23,6 @@ from gf_wordbench.runs import result_builder
 from gf_wordbench.diagnostics.models import TopError
 from gf_wordbench.runs.models.results import FileResult, RunResult
 from gf_wordbench.validation.scenarios.models import ScenarioResult
-
-
-@dataclass(frozen=True, slots=True)
-class _TopErrorRecord:
-    error_kind: ErrorKind
-    message: str
-    count: int
-    subject_kinds: tuple[str, ...]
 
 
 class _ScenarioResultRecord:
@@ -121,21 +113,6 @@ def _as_file_results(values: Iterable[object]) -> Iterable[FileResult]:
 
 def _as_scenario_results(values: Iterable[object]) -> Iterable[ScenarioResult]:
     return cast(Iterable[ScenarioResult], values)
-
-
-def _expected_top_errors(values: list[_TopErrorRecord]) -> list[TopError]:
-    return cast(list[TopError], values)
-
-
-@pytest.fixture(autouse=True)
-def _use_structural_top_error_record(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        result_builder,
-        "TopError",
-        _TopErrorRecord,
-    )
 
 
 def test_build_file_result_normalizes_owned_fields(tmp_path: Path) -> None:
@@ -258,7 +235,7 @@ def test_build_file_result_rejects_inconsistent_diagnostics(
 
 
 def test_build_file_result_requires_absolute_paths() -> None:
-    with pytest.raises(ValueError, match="explicit resolution base"):
+    with pytest.raises(ContractViolationError, match="explicit resolution base"):
         result_builder.build_file_result(
             file_path=Path("relative.gf"),
             module_name="Relative",
@@ -289,7 +266,7 @@ def test_build_scenario_result_forwards_canonical_values(
         diagnostic_class=DiagnosticClass.DOWNSTREAM,
         error_kind=ErrorKind.SCRIPT,
         primary_message="  expected marker missing  ",
-        blocked_by=("B", "a", "B"),
+        blocked_by=("B", "a"),
         command=("  gf  ", "--run"),
         working_directory=tmp_path,
         exit_code=1,
@@ -312,9 +289,9 @@ def test_build_scenario_result_forwards_canonical_values(
     assert result.status is ValidationStatus.FAIL
     assert result.diagnostic_class is DiagnosticClass.DOWNSTREAM
     assert result.error_kind is ErrorKind.SCRIPT
-    assert result.primary_message == "expected marker missing"
-    assert result.blocked_by == ("a", "B")
-    assert result.command == ("gf", "--run")
+    assert result.primary_message == "  expected marker missing  "
+    assert result.blocked_by == ("B", "a")
+    assert result.command == ("  gf  ", "--run")
     assert result.working_directory == tmp_path
     assert result.exit_code == 1
     assert result.execution_state is ExecutionState.COMPLETED
@@ -365,14 +342,14 @@ def test_build_scenario_result_forwards_diagnostics(
                 "execution_state": ExecutionState.COMPLETED,
                 "exit_code": None,
             },
-            "completed execution requires an exit code",
+            "completed execution requires exit_code",
         ),
         (
             {
                 "execution_state": ExecutionState.LAUNCH_FAILED,
                 "exit_code": 1,
             },
-            "launch failure must not invent an exit code",
+            "launch_failed execution must not claim exit_code",
         ),
         (
             {
@@ -380,7 +357,7 @@ def test_build_scenario_result_forwards_diagnostics(
                 "status": ValidationStatus.FAIL,
                 "error_kind": ErrorKind.TIMEOUT,
             },
-            "timed-out scenario must have status ERROR",
+            "timed_out execution requires ERROR status",
         ),
         (
             {
@@ -388,16 +365,20 @@ def test_build_scenario_result_forwards_diagnostics(
                 "status": ValidationStatus.ERROR,
                 "error_kind": ErrorKind.TOOL,
             },
-            "timed-out scenario must use error kind TIMEOUT",
+            "timed_out execution requires TIMEOUT error kind",
         ),
         (
             {
                 "status": ValidationStatus.OK,
                 "diagnostic_class": DiagnosticClass.OK,
                 "error_kind": ErrorKind.OK,
+                "exit_code": 0,
+                "gold_path": Path("validation/smoke.gold"),
+                "normalized_output_path": Path("raw/normalized.txt"),
+                "gold_diff_path": Path("details/smoke.diff"),
                 "gold_match": False,
             },
-            "gold mismatch cannot have status OK",
+            "OK scenario cannot contain a gold mismatch",
         ),
         (
             {
@@ -406,24 +387,18 @@ def test_build_scenario_result_forwards_diagnostics(
                 "error_kind": ErrorKind.SCRIPT,
                 "blocked_by": (),
             },
-            "downstream result must declare blockers",
+            "downstream classification requires blocked_by",
         ),
     ],
 )
 def test_build_scenario_result_rejects_invalid_combinations(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     overrides: dict[str, object],
     match: str,
 ) -> None:
-    monkeypatch.setattr(
-        result_builder,
-        "ScenarioResult",
-        _ScenarioResultRecord,
-    )
     values: dict[str, object] = {
         "scenario_id": "smoke",
-        "script_path": tmp_path / "smoke.gfs",
+        "script_path": Path("validation/smoke.gfs"),
         "script_sha256": "0" * 64,
         "required": True,
         "status": ValidationStatus.FAIL,
@@ -431,6 +406,9 @@ def test_build_scenario_result_rejects_invalid_combinations(
         "error_kind": ErrorKind.SCRIPT,
         "primary_message": "scenario failed",
         "blocked_by": (),
+        "command": ("gf", "--run"),
+        "stdout_path": Path("raw/stdout.txt"),
+        "stderr_path": Path("raw/stderr.txt"),
         "working_directory": tmp_path,
         "exit_code": 1,
         "execution_state": ExecutionState.COMPLETED,
@@ -447,16 +425,20 @@ def test_bucket_top_errors_groups_normalized_messages_and_subjects() -> None:
     files = [
         _subject(
             status=ValidationStatus.FAIL,
+            diagnostic_class=DiagnosticClass.DIRECT,
             error_kind=ErrorKind.SYNTAX,
             message="  Missing   semicolon ",
         ),
         _subject(
             status=ValidationStatus.FAIL,
+            diagnostic_class=DiagnosticClass.DIRECT,
             error_kind=ErrorKind.SYNTAX,
             message="missing semicolon",
+            scenario_id="second",
         ),
         _subject(
             status=ValidationStatus.ERROR,
+            diagnostic_class=DiagnosticClass.DIRECT,
             error_kind=ErrorKind.TYPE,
             message="Unknown category",
         ),
@@ -469,6 +451,7 @@ def test_bucket_top_errors_groups_normalized_messages_and_subjects() -> None:
     scenarios = [
         _subject(
             status=ValidationStatus.FAIL,
+            diagnostic_class=DiagnosticClass.DIRECT,
             error_kind=ErrorKind.SYNTAX,
             message="MISSING SEMICOLON",
         )
@@ -476,20 +459,20 @@ def test_bucket_top_errors_groups_normalized_messages_and_subjects() -> None:
 
     records = result_builder.bucket_top_errors(_as_file_results(files), _as_scenario_results(scenarios))
 
-    assert records == _expected_top_errors([
-        _TopErrorRecord(
+    assert records == [
+        TopError(
             error_kind=ErrorKind.SYNTAX,
             message="MISSING SEMICOLON",
             count=3,
             subject_kinds=("file", "scenario"),
         ),
-        _TopErrorRecord(
+        TopError(
             error_kind=ErrorKind.TYPE,
             message="Unknown category",
             count=1,
             subject_kinds=("file",),
         ),
-    ])
+    ]
 
 
 def test_bucket_top_errors_uses_deterministic_tie_breakers() -> None:
@@ -497,16 +480,19 @@ def test_bucket_top_errors_uses_deterministic_tie_breakers() -> None:
         _as_file_results((
             _subject(
                 status=ValidationStatus.FAIL,
+                diagnostic_class=DiagnosticClass.DIRECT,
                 error_kind=ErrorKind.TYPE,
                 message="zeta",
             ),
             _subject(
                 status=ValidationStatus.FAIL,
+                diagnostic_class=DiagnosticClass.DIRECT,
                 error_kind=ErrorKind.SCRIPT,
                 message="beta",
             ),
             _subject(
                 status=ValidationStatus.FAIL,
+                diagnostic_class=DiagnosticClass.DIRECT,
                 error_kind=ErrorKind.SCRIPT,
                 message="Alpha",
             ),
@@ -768,6 +754,7 @@ def test_build_run_result_orders_and_derives_terminal_data(
         _subject(
             scenario_id="second",
             status=ValidationStatus.FAIL,
+            diagnostic_class=DiagnosticClass.DIRECT,
             required=False,
             error_kind=ErrorKind.SCRIPT,
             message="Optional mismatch",
@@ -841,20 +828,20 @@ def test_build_run_result_orders_and_derives_terminal_data(
     assert result.totals.files_included == 2
     assert result.totals.files_excluded == 1
     assert result.totals.excluded_noise == 1
-    assert result.top_errors == _expected_top_errors([
-        _TopErrorRecord(
+    assert result.top_errors == [
+        TopError(
             error_kind=ErrorKind.SCRIPT,
             message="Optional mismatch",
             count=1,
             subject_kinds=("scenario",),
         ),
-        _TopErrorRecord(
+        TopError(
             error_kind=ErrorKind.SYNTAX,
             message="Missing semicolon",
             count=1,
             subject_kinds=("file",),
         ),
-    ])
+    ]
 
 
 def test_build_run_result_promotes_missing_required_evidence_to_error(

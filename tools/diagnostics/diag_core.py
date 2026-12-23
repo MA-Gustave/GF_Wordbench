@@ -8,6 +8,8 @@ comparison, diagnostics classification, or release policy.
 
 from __future__ import annotations
 
+import webbrowser
+
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -988,8 +990,14 @@ class LevelWindow:
     def _build(self) -> None:
         outer = self.ttk.Frame(self.root, padding=12)
         outer.pack(fill="both", expand=True)
+        brand_row = self.ttk.Frame(outer)
+        brand_row.pack(fill="x")
+        self.ttk.Button(
+            brand_row, text="kOA · Open Wormhole", takefocus=True,
+            command=lambda: webbrowser.open_new_tab("http://127.0.0.1:47653/"),
+        ).pack(side="left", padx=(0, 12))
         self.ttk.Label(
-            outer,
+            brand_row,
             text=f"{self.level_id} — {self.level_name}",
             font=("Segoe UI", 16, "bold"),
         ).pack(anchor="w")

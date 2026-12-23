@@ -7,13 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Final, TypeAlias, TypeVar, cast
+from typing import Final, TypeAlias, TypeVar, cast
 
 from gf_wordbench.infrastructure.atomic_io import atomic_write_text
 from gf_wordbench.reporting.summary.projection import build_summary_document
-
-if TYPE_CHECKING:
-    from gf_wordbench.runs.models.results import RunResult
 
 REPORT_FORMAT_VERSION: Final[str] = "1.0"
 FIRST_HEADING: Final[str] = "# AI Ready Packet"
@@ -965,7 +962,7 @@ def render_ai_ready_packet(
 
 
 def write_ai_ready(
-    run_result: RunResult,
+    run_result: object,
     *,
     limits: RenderLimits | None = None,
 ) -> Path:

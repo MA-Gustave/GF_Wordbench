@@ -600,6 +600,7 @@ class ScenarioResult:
 
         _validate_execution_facts(
             status=status,
+            error_kind=error_kind,
             execution_state=execution_state,
             command=command,
             exit_code=exit_code,
@@ -742,6 +743,7 @@ class ScenarioResult:
 def _validate_execution_facts(
     *,
     status: ValidationStatus,
+    error_kind: ErrorKind,
     execution_state: ExecutionState | None,
     command: tuple[str, ...],
     exit_code: int | None,
@@ -778,6 +780,8 @@ def _validate_execution_facts(
             raise ValueError("timed_out execution flags are inconsistent")
         if status is not ValidationStatus.ERROR:
             raise ValueError("timed_out execution requires ERROR status")
+        if error_kind is not ErrorKind.TIMEOUT:
+            raise ValueError("timed_out execution requires TIMEOUT error kind")
     elif execution_state is ExecutionState.CANCELLED:
         if timed_out or not cancelled:
             raise ValueError("cancelled execution flags are inconsistent")

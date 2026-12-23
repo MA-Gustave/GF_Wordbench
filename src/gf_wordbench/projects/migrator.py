@@ -1130,7 +1130,7 @@ def _require_relative_path(
     text = path.as_posix()
     windows = PureWindowsPath(text)
 
-    if not text or path.is_absolute() or windows.is_absolute() or windows.drive:
+    if not text or path.is_absolute() or windows.anchor:
         raise ValueError(f"{field} must be a relative path")
 
     if text == "." or any(part in {"", ".", ".."} for part in path.parts):

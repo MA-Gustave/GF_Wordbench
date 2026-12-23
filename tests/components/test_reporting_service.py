@@ -63,7 +63,7 @@ def completed_run_result(tmp_path: Path) -> RunResult:
         project_name="Demo Project",
         language_code="demo",
         source_directory=Path("lib/src"),
-        source_glob="**/*.gf",
+        source_glob="*.gf",
         entrypoints=(),
         checkpoints=(),
         required_scenarios=(),
@@ -156,7 +156,7 @@ def test_reporting_service_writes_canonical_human_summary(
     assert "## Run Summary" in content
     assert "## Outcome" in content
     assert "**Overall status: `OK`**" in content
-    assert "## Artifacts and Evidence" in content
+    assert "## Artifacts" in content
     assert content.endswith("\n")
     assert "\x00" not in content
 

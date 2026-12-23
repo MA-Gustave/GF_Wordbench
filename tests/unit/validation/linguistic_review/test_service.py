@@ -35,7 +35,7 @@ def _run(tmp_path: Path, *, gold_match: bool | None = None):
     details = run_dir / "details"
     normalized = run_dir / "raw" / "scenarios" / "basic.normalized.txt"
     normalized.parent.mkdir(parents=True)
-    normalized.write_text("E pashë djalin.\n", encoding="utf-8")
+    normalized.write_text("E pashë djalin.\n", encoding="utf-8", newline="\n")
     _source_lock(details)
     scenario = SimpleNamespace(
         scenario_id="sq-basic",

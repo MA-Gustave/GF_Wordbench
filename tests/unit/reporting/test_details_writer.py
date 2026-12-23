@@ -509,7 +509,7 @@ def test_write_detail_reports_isolates_failures_and_sorts_results(
     real_write_file_detail = writer.write_file_detail
 
     def selective_write(file_result: _FileResult, **kwargs: object) -> Path:
-        if str(file_result.file_path) == "z/Failure.gf":
+        if file_result.file_path.as_posix() == "z/Failure.gf":
             raise OSError("simulated detail failure")
         return real_write_file_detail(file_result, **kwargs)  # type: ignore[arg-type]
 

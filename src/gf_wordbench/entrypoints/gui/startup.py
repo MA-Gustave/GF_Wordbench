@@ -12,6 +12,8 @@ responsibilities remain behind the injected service boundary.
 
 from __future__ import annotations
 
+import webbrowser
+
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum, unique
@@ -738,11 +740,19 @@ class IntroductionWindow(QMainWindow):
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(14)
 
+        title_row = QHBoxLayout()
+        wormhole = QPushButton("kOA", root)
+        wormhole.setAccessibleName("Open Wormhole")
+        wormhole.setToolTip("Open Wormhole")
+        wormhole.setAutoDefault(False)
+        wormhole.clicked.connect(lambda: webbrowser.open_new_tab("http://127.0.0.1:47653/"))
+        title_row.addWidget(wormhole)
         heading = QLabel("GF Wordbench", root)
         heading.setObjectName("startupHeading")
         heading.setStyleSheet("font-size: 26px; font-weight: 600;")
         heading.setAccessibleName("GF Wordbench")
-        layout.addWidget(heading)
+        title_row.addWidget(heading, 1)
+        layout.addLayout(title_row)
 
         explanation = QLabel(
             "Open one GF language directory or one .gf file. "
@@ -1537,21 +1547,20 @@ def _build_default_startup_services(
 
     from dataclasses import replace
 
-    from gf_wordbench.projects.languages.public import probe_language_path
-    from gf_wordbench.state.repository import StateRepository
+    from gf_wordbench.bootstrap import open_application_state, probe_startup_language
 
     state_root = (
         _wordbench_workspace_root()
         if workspace_root is None
         else workspace_root.resolve(strict=False)
     )
-    repository = StateRepository(workspace_root=state_root)
+    repository = open_application_state(workspace_root=state_root)
     default_language, default_rgl_root = _default_workspace_paths(state_root)
 
     def probe(request: LanguageProbeRequest) -> _CanonicalLanguageProbeResult:
         if not isinstance(request, LanguageProbeRequest):
             raise TypeError("request must be LanguageProbeRequest")
-        return probe_language_path(request)
+        return probe_startup_language(request)
 
     def build_main_runtime(
         application: object,

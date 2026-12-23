@@ -682,3 +682,25 @@ def test_probe_ignores_shared_module_names_in_comments_and_strings(tmp_path: Pat
     assert result.status is LanguageProbeStatus.RESOLVED
     assert result.context is not None
     assert scandinavian.resolve() not in result.context.gf_path_requirements
+
+
+def test_bootstrap_uses_selection_service_for_rgl_dependencies(tmp_path: Path) -> None:
+    from gf_wordbench.bootstrap import probe_startup_language
+
+    rgl_root, source_root, language_directory, _ = _make_rgl_language(
+        tmp_path, relative_language="french", modules=("LangFre.gf",),
+    )
+    (language_directory / "LangFre.gf").write_text(
+        "resource LangFre = SharedFamily ** { } ;\n", encoding="utf-8",
+    )
+    family = source_root / "shared"
+    _write_gf(family / "SharedFamily.gf")
+    _write_gf(source_root / "unrelated" / "OtherFamily.gf")
+
+    result = probe_startup_language(
+        LanguageProbeRequest(selected_path=language_directory, explicit_rgl_root=rgl_root),
+    )
+    assert result.context is not None
+    assert result.context.source_inventory == (language_directory / "LangFre.gf",)
+    assert family in result.context.gf_path_requirements
+    assert source_root / "unrelated" not in result.context.gf_path_requirements

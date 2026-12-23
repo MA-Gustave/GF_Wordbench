@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from argparse import Namespace
 from dataclasses import MISSING, fields
 from io import StringIO
 from pathlib import Path
@@ -38,6 +39,7 @@ from gf_wordbench.entrypoints.cli.maintenance_commands import (
     maintenance_command_kind,
 )
 from gf_wordbench.entrypoints.cli.parser import (
+    CliRequest,
     CliUsageError,
     parse_cli_namespace,
     parse_cli_request,
@@ -249,15 +251,17 @@ def test_normalize_validation_mode_rejects_unknown_value() -> None:
         normalize_validation_mode("unsupported")
 
 
+@pytest.mark.parametrize("parse", [parse_cli_namespace, parse_cli_request])
 def test_validate_request_from_namespace_preserves_path_resolved_options(
     tmp_path: Path,
+    parse: Callable[..., Namespace | CliRequest],
 ) -> None:
     language_path = (tmp_path / "gf-rgl" / "src" / "english").resolve()
     profile_path = (tmp_path / "profile" / "project.toml").resolve()
     gf_executable = (tmp_path / "gf.exe").resolve()
     rgl_root = (tmp_path / "gf-rgl").resolve()
 
-    namespace = parse_cli_namespace(
+    namespace = parse(
         [
             "validate",
             "--language-path",
@@ -296,6 +300,8 @@ def test_validate_request_from_namespace_preserves_path_resolved_options(
     assert request.mode is ValidationMode.DIAGNOSTIC
     assert request.strict is True
     assert request.no_compile is True
+    assert request.no_version_probe is True
+    assert request.cpu_stats is True
     assert request.max_files == 9
     assert request.keep_ok_details is True
     assert request.diff_previous is False

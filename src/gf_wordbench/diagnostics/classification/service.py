@@ -6,7 +6,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Collection as TypingCollection, Generic, Protocol, TypeVar, cast, runtime_checkable
+from typing import Callable, Collection as TypingCollection, Generic, Protocol, TypeVar, cast, runtime_checkable
 
 from gf_wordbench.kernel.errors import ContractViolationError
 from gf_wordbench.kernel.statuses import (
@@ -21,10 +21,6 @@ from .relationships import (
     collapse_blocker_graph,
     normalize_blocker_identity,
 )
-
-if TYPE_CHECKING:
-    from gf_wordbench.runs.models.results import FileResult
-    from gf_wordbench.validation.scenarios.models import ScenarioResult
 
 __all__ = (
     "ClassificationBatch",
@@ -122,11 +118,11 @@ class ClassificationService:
 
     def classify_files(
         self,
-        file_results: Sequence[FileResult],
+        file_results: Sequence[_ResultT],
         *,
         references_by_subject: Mapping[str, Iterable[str]] | None = None,
         noise_subjects: Collection[str] = (),
-    ) -> ClassificationBatch[FileResult]:
+    ) -> ClassificationBatch[_ResultT]:
         return classify_diagnostic_results(
             file_results,
             references_by_subject=references_by_subject,
@@ -136,12 +132,12 @@ class ClassificationService:
 
     def classify_scenarios(
         self,
-        scenario_results: Sequence[ScenarioResult],
+        scenario_results: Sequence[_ResultT],
         *,
         prerequisite_results: Sequence[DiagnosticResult] = (),
         references_by_subject: Mapping[str, Iterable[str]] | None = None,
         noise_subjects: Collection[str] = (),
-    ) -> ClassificationBatch[ScenarioResult]:
+    ) -> ClassificationBatch[_ResultT]:
         return classify_diagnostic_results(
             scenario_results,
             peer_results=prerequisite_results,
@@ -152,12 +148,12 @@ class ClassificationService:
 
 
 def classify_file_results(
-    file_results: list[FileResult],
+    file_results: list[_ResultT],
     *,
     references_by_subject: Mapping[str, Iterable[str]] | None = None,
     noise_subjects: Collection[str] = (),
     strict: bool = True,
-) -> list[FileResult]:
+) -> list[_ResultT]:
     batch = classify_diagnostic_results(
         file_results,
         references_by_subject=references_by_subject,
@@ -168,13 +164,13 @@ def classify_file_results(
 
 
 def classify_scenario_results(
-    scenario_results: list[ScenarioResult],
+    scenario_results: list[_ResultT],
     *,
     prerequisite_results: Sequence[DiagnosticResult] = (),
     references_by_subject: Mapping[str, Iterable[str]] | None = None,
     noise_subjects: Collection[str] = (),
     strict: bool = True,
-) -> list[ScenarioResult]:
+) -> list[_ResultT]:
     batch = classify_diagnostic_results(
         scenario_results,
         peer_results=prerequisite_results,
@@ -186,12 +182,12 @@ def classify_scenario_results(
 
 
 def classify_single_result(
-    file_result: FileResult,
-    file_results: list[FileResult],
+    file_result: _ResultT,
+    file_results: list[_ResultT],
     *,
     references_by_subject: Mapping[str, Iterable[str]] | None = None,
     strict: bool = True,
-) -> FileResult:
+) -> _ResultT:
     target_identity = _result_identity(file_result)
     matches = [
         index
@@ -212,8 +208,8 @@ def classify_single_result(
 
 
 def resolve_blocked_by(
-    file_result: FileResult,
-    file_results: list[FileResult],
+    file_result: _ResultT,
+    file_results: list[_ResultT],
     *,
     references_by_subject: Mapping[str, Iterable[str]] | None = None,
     strict: bool = True,

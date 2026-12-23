@@ -23,7 +23,7 @@ inspector = _module('inspector_gf_diagnostics', TOOLS / 'inspect_semantik_gf_fai
 
 
 @pytest.mark.parametrize('stream', ['stderr', 'stdout'])
-def test_nonzero_compiler_preserves_candidate_and_surfaces_log(tmp_path, stream):
+def test_nonzero_compiler_preserves_candidate_and_surfaces_log(tmp_path, stream, fake_gf):
     sa = tmp_path / 'sa'
     profile = sa / 'profiles' / builder.CORE_SOURCE
     profile.mkdir(parents=True)
@@ -35,9 +35,7 @@ def test_nonzero_compiler_preserves_candidate_and_surfaces_log(tmp_path, stream)
     rgl = tmp_path / 'rgl'
     for module in ('api', 'abstract', 'french', 'romance', 'common', 'prelude'):
         (rgl / 'src' / module).mkdir(parents=True)
-    gf = tmp_path / 'gf'
-    gf.write_text('#!/usr/bin/env python3\nimport sys\nprint("Type mismatch in DefluensCoreFre.gf", file=sys.' + stream + ')\nsys.exit(1)\n', encoding='utf-8')
-    gf.chmod(0o755)
+    gf = fake_gf(tmp_path / 'gf', 'import sys\nprint("Type mismatch in DefluensCoreFre.gf", file=sys.' + stream + ')\nsys.exit(1)\n')
     destination = tmp_path / 'semantik_candidates' / builder.CORE_FR
     destination.mkdir(parents=True)
     (destination / 'kept.txt').write_text('do not touch', encoding='utf-8')

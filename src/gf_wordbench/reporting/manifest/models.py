@@ -358,7 +358,8 @@ class ManifestVerificationResult:
         )
         warnings = _validate_messages(self.warnings, field="warnings")
         message = _require_text(self.message, field="message")
-        if status is ValidationStatus.OK and (missing_paths or mismatched_paths or unsafe_paths):
+        # A successful verification may still report absent optional artifacts.
+        if status is ValidationStatus.OK and (mismatched_paths or unsafe_paths):
             raise ValueError("an OK verification result cannot contain integrity failures")
 
         object.__setattr__(self, "status", status)

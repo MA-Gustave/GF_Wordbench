@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 from types import SimpleNamespace
 from typing import BinaryIO, cast
@@ -140,9 +140,9 @@ def test_posix_dispatch_converts_missing_stdin_to_devnull(
     monkeypatch.setattr(process_launcher, "_launch_posix", fake_posix_launch)
 
     result = process_launcher.launch_without_shell(
-        executable=Path("/opt/gf wordbench/bin/gf-wordbench"),
+        executable=cast(Path, PurePosixPath("/opt/gf wordbench/bin/gf-wordbench")),
         args=("validate", "--target", "source with spaces.gf"),
-        cwd=Path("/workspace with spaces"),
+        cwd=cast(Path, PurePosixPath("/workspace with spaces")),
         env={"LANG": "C.UTF-8"},
         stdin=None,
         stdout=stdout,
@@ -318,7 +318,7 @@ def test_posix_launch_uses_shell_free_new_session(
 
     result = process_launcher._launch_posix(
         command=("/usr/bin/gf", "--version"),
-        cwd=Path("/workspace with spaces"),
+        cwd=cast(Path, PurePosixPath("/workspace with spaces")),
         env={"LANG": "C.UTF-8"},
         stdin=subprocess.DEVNULL,
         stdout=stdout,

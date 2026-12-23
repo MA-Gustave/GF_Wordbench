@@ -724,9 +724,13 @@ def _normalize_validate(
     )
 
     if namespace._legacy_skip_version_probe:
+        if namespace.no_version_probe:
+            _usage_error(parser, "--skip-version-probe conflicts with --no-version-probe")
         namespace.no_version_probe = True
         aliases.append("--skip-version-probe -> --no-version-probe")
     if namespace._legacy_cpu_stats:
+        if namespace.cpu_stats:
+            _usage_error(parser, "--emit-cpu-stats conflicts with --cpu-stats")
         namespace.cpu_stats = True
         aliases.append("--emit-cpu-stats -> --cpu-stats")
     if namespace._legacy_compare_previous:

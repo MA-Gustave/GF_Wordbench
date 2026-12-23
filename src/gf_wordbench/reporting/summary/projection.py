@@ -273,7 +273,7 @@ def project_metadata(
         ),
     }
 
-    if finished_at < started_at:
+    if datetime.fromisoformat(finished_at) < datetime.fromisoformat(started_at):
         raise SummaryProjectionError("metadata.finished_at must not precede metadata.started_at")
     return metadata
 

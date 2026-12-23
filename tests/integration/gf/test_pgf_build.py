@@ -15,7 +15,8 @@ _TIMEOUT_SECONDS = 60.0
 
 
 def _resolve_gf_executable() -> Path:
-    configured = os.environ.get(_GF_EXECUTABLE_ENV, "").strip()
+    configured = (os.environ.get("GF_WORDBENCH_TEST_GF_EXE")
+                  or os.environ.get(_GF_EXECUTABLE_ENV, "")).strip()
     if configured:
         executable = Path(configured).expanduser().resolve()
         if not executable.is_file():

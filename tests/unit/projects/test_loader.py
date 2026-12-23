@@ -261,7 +261,8 @@ def test_loader_rejects_invalid_project_file_paths_before_reading(
     with pytest.raises(ProjectConfigurationError, match=message) as captured:
         ProjectLoader(reader=reader, validator=_validator(validator)).load(project_file)
 
-    assert captured.value.subject == str(project_file)
+    expected_subject = "<invalid project path>" if "\x00" in str(project_file) else str(project_file)
+    assert captured.value.subject == expected_subject
     assert reader.calls == []
     assert validator.calls == []
 

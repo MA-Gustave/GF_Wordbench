@@ -1,3 +1,7 @@
+<!-- koa-sentient-linguistic-20261221:begin -->
+> **Cap linguistique — 21 décembre 2026 (cible candidate).** Atelier propriétaire de qualification des grammaires, fonctions, paradigmes et preuves GF par langue. Consulter [l’intégration et l’état réel](../SENTIENT_LINGUISTIC_INTEGRATION.md) et [les routes de navigation IA](../ai/SENTIENT_LINGUISTIC_NAVIGATION.md) avant toute nouvelle intervention sur ce sujet.
+<!-- koa-sentient-linguistic-20261221:end -->
+
 # WordBench — explicit diK → SemantiK lexical bindings (v0.9)
 
 This is a **reviewed mapping candidate** builder, not a GF compiler, conjugator,

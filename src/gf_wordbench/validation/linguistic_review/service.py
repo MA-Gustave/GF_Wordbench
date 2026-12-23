@@ -6,7 +6,7 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Mapping
+from typing import Any, Final, Mapping
 
 from gf_wordbench.infrastructure.atomic_io import atomic_write_text
 from gf_wordbench.infrastructure.json_io import write_json
@@ -25,9 +25,6 @@ from .models import (
     ReviewerIdentity,
     confidence_at_least,
 )
-
-if TYPE_CHECKING:
-    from gf_wordbench.runs.models.results import RunResult
 
 REQUEST_FILENAME: Final[str] = "LINGUISTIC_REVIEW_REQUEST.json"
 RESPONSE_FILENAME: Final[str] = "LINGUISTIC_REVIEW_RESPONSE.json"
@@ -65,7 +62,7 @@ _DEFAULT_INSTRUCTIONS: Final[tuple[str, ...]] = (
 
 
 def build_linguistic_review_request(
-    run_result: RunResult,
+    run_result: object,
     *,
     language_variety: str,
 ) -> LinguisticReviewRequest:
@@ -124,7 +121,7 @@ def build_linguistic_review_request(
 
 
 def write_linguistic_review_request(
-    run_result: RunResult,
+    run_result: object,
     *,
     language_variety: str,
     destination: Path | None = None,

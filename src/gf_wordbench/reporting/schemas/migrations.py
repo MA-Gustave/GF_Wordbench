@@ -10,6 +10,7 @@ import hashlib
 import mimetypes
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+import stat
 from types import MappingProxyType
 from typing import Final, TypeAlias
 
@@ -533,15 +534,8 @@ def migrate_manifest_document(
             recorder.lose(f"Duplicate artifact path after normalization: {relative}.")
             continue
         seen.add(folded)
-        resolved = (root / PurePosixPath(relative)).resolve(strict=False)
-        if not _is_relative_to(resolved, root):
-            recorder.lose(f"Artifact path escapes the run root: {relative}.")
-            continue
-        if not resolved.exists():
-            recorder.lose(f"Historical artifact is missing: {relative}.")
-            continue
-        if not resolved.is_file() or resolved.is_symlink():
-            recorder.lose(f"Manifest migration accepts regular non-symlink files only: {relative}.")
+        resolved = _regular_artifact(root, relative, recorder)
+        if resolved is None:
             continue
 
         legacy_entry = _legacy_manifest_entry(source, raw_path, relative)
@@ -1272,6 +1266,38 @@ def _normalized_string_map(
     return result
 
 
+def _regular_artifact(root: Path, relative: str, recorder: _Recorder) -> Path | None:
+    """Inspect the lexical path before resolving it, including directory links."""
+    candidate = root
+    only_files = f"Manifest migration accepts regular non-symlink files only: {relative}."
+    try:
+        for part in PurePosixPath(relative).parts:
+            if PureWindowsPath(part).drive:
+                recorder.lose(f"Artifact path escapes the run root: {relative}.")
+                return None
+            candidate = candidate / part
+            info = candidate.lstat()
+            if stat.S_ISLNK(info.st_mode) or (
+                getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                recorder.lose(only_files)
+                return None
+
+        resolved = candidate.resolve(strict=True)
+        if not _is_relative_to(resolved, root) or resolved != candidate:
+            recorder.lose(f"Artifact path escapes the run root: {relative}.")
+            return None
+        if not resolved.is_file() or resolved.is_symlink():
+            recorder.lose(only_files)
+            return None
+        return resolved
+    except (FileNotFoundError, NotADirectoryError):
+        recorder.lose(f"Historical artifact is missing: {relative}.")
+    except (OSError, RuntimeError, ValueError):
+        recorder.lose(f"Cannot verify historical artifact: {relative}.")
+    return None
+
+
 def _portable_run_path(
     value: object, *, run_root: Path | None, recorder: _Recorder, field: str
 ) -> str:
@@ -1285,7 +1311,8 @@ def _portable_run_path(
                 f"Absolute {field} cannot be made run-relative without run_root: {text!r}."
             )
             return ""
-        candidate = Path(text).resolve(strict=False)
+        # Keep every component for _regular_artifact, even on absolute input.
+        candidate = Path(normalized) if field == "artifact path" else Path(text).resolve(strict=False)
         if not _is_relative_to(candidate, run_root):
             recorder.lose(f"Absolute {field} is outside run_root: {text!r}.")
             return ""

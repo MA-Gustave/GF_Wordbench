@@ -282,7 +282,8 @@ def _verify_entries(state: _Verification, entries: list[Any]) -> None:
         if normalized is None:
             code = _path_failure_code(path_value)
             display = "" if path_value is None else str(path_value)
-            state.error(code, f"artifact {index} has unsafe path {display!r}", unsafe_path=display)
+            unsafe_path = repr(display) if not display.strip() or "\x00" in display else display
+            state.error(code, f"artifact {index} has unsafe path {display!r}", unsafe_path=unsafe_path)
             continue
         if normalized == _MANIFEST_NAME:
             state.error(

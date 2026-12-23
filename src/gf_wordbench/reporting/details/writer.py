@@ -11,7 +11,7 @@ from io import StringIO
 import os
 from pathlib import Path
 import re
-from typing import TYPE_CHECKING, Final
+from typing import Final, Protocol
 from urllib.parse import quote
 
 from gf_wordbench.infrastructure.atomic_io import atomic_write_text
@@ -19,14 +19,11 @@ from gf_wordbench.infrastructure.json_io import JsonObject, JsonValue, write_jso
 from gf_wordbench.kernel.statuses import (
     DiagnosticClass,
     ErrorKind,
+    OverallStatus,
+    ValidationMode,
     ValidationStatus,
 )
-from gf_wordbench.validation.compilation.models import CompileWarningKind
 from gf_wordbench.validation.linguistic_review.service import reviewable_scenario_results
-
-if TYPE_CHECKING:
-    from gf_wordbench.runs.models.results import FileResult, RunResult
-    from gf_wordbench.validation.scenarios.models import ScenarioResult
 
 _MAX_ROWS: Final = 1_000
 _MAX_TEXT: Final = 32_000
@@ -108,7 +105,7 @@ class DetailWriteResult:
 
 
 def write_detail_reports(
-    run_result: RunResult,
+    run_result: object,
     *,
     details_root: Path | None = None,
     policy: DetailWritePolicy | None = None,
@@ -165,7 +162,7 @@ def write_detail_reports(
 
 
 def write_file_detail(
-    file_result: FileResult,
+    file_result: object,
     *,
     details_root: Path,
     run_root: Path,
@@ -192,7 +189,7 @@ def write_file_detail(
 
 
 def write_scenario_detail(
-    scenario_result: ScenarioResult,
+    scenario_result: object,
     *,
     details_root: Path,
     run_root: Path,
@@ -219,7 +216,7 @@ def write_scenario_detail(
 
 
 def render_file_detail(
-    file_result: FileResult,
+    file_result: object,
     *,
     report_path: Path,
     run_root: Path,
@@ -271,7 +268,7 @@ def render_file_detail(
 
 
 def render_scenario_detail(
-    scenario_result: ScenarioResult,
+    scenario_result: object,
     *,
     report_path: Path,
     run_root: Path,
@@ -788,7 +785,166 @@ def _required(value: object, field: str) -> str:
     return value
 
 
-def failure_signature(result: FileResult) -> str:
+class _CompileEvidence(Protocol):
+    @property
+    def timed_out(self) -> bool: ...
+
+    @property
+    def error_kind(self) -> ErrorKind: ...
+
+    @property
+    def first_error(self) -> str: ...
+
+    @property
+    def error_detail(self) -> str: ...
+
+    @property
+    def exit_code(self) -> int | None: ...
+
+    @property
+    def duration_ms(self) -> int: ...
+
+    @property
+    def produced_artifacts(self) -> Sequence[Path]: ...
+
+    @property
+    def stdout_path(self) -> Path | None: ...
+
+    @property
+    def stderr_path(self) -> Path | None: ...
+
+
+class _Fingerprint(Protocol):
+    @property
+    def hash(self) -> str: ...
+
+    @property
+    def size_bytes(self) -> int: ...
+
+
+class _ScanCounts(Protocol):
+    @property
+    def total(self) -> int: ...
+
+
+class _InventoryFile(Protocol):
+    @property
+    def status(self) -> ValidationStatus: ...
+
+    @property
+    def compile_summary(self) -> _CompileEvidence: ...
+
+    @property
+    def file_path(self) -> Path: ...
+
+    @property
+    def module_name(self) -> str: ...
+
+    @property
+    def fingerprint(self) -> _Fingerprint: ...
+
+    @property
+    def scan_counts(self) -> _ScanCounts: ...
+
+    @property
+    def diagnostic_class(self) -> DiagnosticClass: ...
+
+    @property
+    def blocked_by(self) -> Sequence[str]: ...
+
+    @property
+    def scan_log_path(self) -> Path | None: ...
+
+
+class _InventoryPaths(Protocol):
+    @property
+    def details_dir(self) -> Path: ...
+
+    @property
+    def run_dir(self) -> Path: ...
+
+    @property
+    def run_id(self) -> str: ...
+
+
+class _LanguageContext(Protocol):
+    @property
+    def language_directory(self) -> Path: ...
+
+    @property
+    def rgl_source_root(self) -> Path: ...
+
+    @property
+    def module_suffix(self) -> str | None: ...
+
+
+class _InventoryConfig(Protocol):
+    @property
+    def mode(self) -> ValidationMode: ...
+
+    @property
+    def language_context(self) -> _LanguageContext | None: ...
+
+
+class _InventoryTotals(Protocol):
+    @property
+    def files_seen(self) -> int: ...
+
+    @property
+    def files_included(self) -> int: ...
+
+    @property
+    def files_excluded(self) -> int: ...
+
+    @property
+    def files_ok(self) -> int: ...
+
+    @property
+    def files_fail(self) -> int: ...
+
+    @property
+    def files_error(self) -> int: ...
+
+    @property
+    def files_skipped(self) -> int: ...
+
+    @property
+    def direct_fail(self) -> int: ...
+
+    @property
+    def downstream_fail(self) -> int: ...
+
+    @property
+    def ambiguous_fail(self) -> int: ...
+
+    @property
+    def scenarios_seen(self) -> int: ...
+
+
+class _InventoryRun(Protocol):
+    @property
+    def run_config(self) -> _InventoryConfig: ...
+
+    @property
+    def run_paths(self) -> _InventoryPaths: ...
+
+    @property
+    def file_results(self) -> Sequence[_InventoryFile]: ...
+
+    @property
+    def gf_version(self) -> str: ...
+
+    @property
+    def overall_status(self) -> OverallStatus: ...
+
+    @property
+    def totals(self) -> _InventoryTotals: ...
+
+    @property
+    def scenario_results(self) -> Sequence[object]: ...
+
+
+def failure_signature(result: _InventoryFile) -> str:
     """Return a stable coarse failure signature for inventory grouping."""
 
     if result.status is ValidationStatus.OK:
@@ -816,7 +972,7 @@ def failure_signature(result: FileResult) -> str:
     return "OTHER"
 
 
-def write_global_scan_reports(run_result: RunResult) -> tuple[Path, Path]:
+def write_global_scan_reports(run_result: _InventoryRun) -> tuple[Path, Path]:
     """Write deterministic JSON and CSV views of one Diagnostic inventory run."""
 
     if run_result.run_config.mode.value != "diagnostic":
@@ -920,7 +1076,7 @@ def write_global_scan_reports(run_result: RunResult) -> tuple[Path, Path]:
 
 
 
-def _rgl_census_summary(run_result: RunResult) -> JsonObject:
+def _rgl_census_summary(run_result: _InventoryRun) -> JsonObject:
     context = run_result.run_config.language_context
     if context is None:
         return {
@@ -1012,7 +1168,7 @@ def _rgl_census_summary(run_result: RunResult) -> JsonObject:
     }
 
 
-def _compiler_warning_summary(run_result: RunResult) -> JsonObject:
+def _compiler_warning_summary(run_result: _InventoryRun) -> JsonObject:
     total = 0
     structural = 0
     namespace = 0
@@ -1022,7 +1178,7 @@ def _compiler_warning_summary(run_result: RunResult) -> JsonObject:
         warnings = tuple(getattr(result.compile_summary, "compiler_warnings", ()))
         for warning in warnings:
             total += 1
-            if warning.kind is CompileWarningKind.STRUCTURAL_LOCK:
+            if warning.kind.value == "structural_lock":
                 structural += 1
                 key = (
                     warning.source_path,
@@ -1031,7 +1187,7 @@ def _compiler_warning_summary(run_result: RunResult) -> JsonObject:
                     warning.message,
                 )
                 sites[key] = sites.get(key, 0) + 1
-            elif warning.kind is CompileWarningKind.NAMESPACE_CONFLICT:
+            elif warning.kind.value == "namespace_conflict":
                 namespace += 1
             else:
                 other += 1
@@ -1060,7 +1216,7 @@ def _compiler_warning_summary(run_result: RunResult) -> JsonObject:
     }
 
 
-def _source_lock_document(run_result: RunResult) -> JsonObject:
+def _source_lock_document(run_result: _InventoryRun) -> JsonObject:
     entries: list[JsonObject] = []
     aggregate = hashlib.sha256()
     aggregate.update(b"gf-wordbench-source-lock-v1\0")
@@ -1096,7 +1252,7 @@ def _source_lock_document(run_result: RunResult) -> JsonObject:
 
 
 def _rgl_coverage_document(
-    run_result: RunResult,
+    run_result: _InventoryRun,
     *,
     census: JsonObject,
 ) -> JsonObject:
@@ -1143,7 +1299,7 @@ def _rgl_coverage_document(
 
 
 def _compendium_test_matrix_document(
-    run_result: RunResult,
+    run_result: _InventoryRun,
     *,
     census: JsonObject,
 ) -> JsonObject:
@@ -1184,7 +1340,7 @@ def _compendium_test_matrix_document(
     }
 
 def _compendium_certification_summary(
-    run_result: RunResult,
+    run_result: _InventoryRun,
     *,
     source_lock: JsonObject,
     census: JsonObject,
@@ -1229,7 +1385,7 @@ def _compendium_certification_summary(
     }
 
 
-def _portable_source_path(run_result: RunResult, path: Path) -> str:
+def _portable_source_path(run_result: _InventoryRun, path: Path) -> str:
     context = run_result.run_config.language_context
     resolved = path.resolve(strict=False)
     if context is not None:
@@ -1249,11 +1405,11 @@ def _path_is_within(path: Path, root: Path) -> bool:
         return False
     return True
 
-def _global_scan_row(result: FileResult, *, run_root: Path) -> dict[str, JsonValue]:
+def _global_scan_row(result: _InventoryFile, *, run_root: Path) -> dict[str, JsonValue]:
     summary = result.compile_summary
     warnings = tuple(getattr(summary, "compiler_warnings", ()))
-    structural = sum(1 for item in warnings if item.kind is CompileWarningKind.STRUCTURAL_LOCK)
-    namespace = sum(1 for item in warnings if item.kind is CompileWarningKind.NAMESPACE_CONFLICT)
+    structural = sum(1 for item in warnings if item.kind.value == "structural_lock")
+    namespace = sum(1 for item in warnings if item.kind.value == "namespace_conflict")
     other = len(warnings) - structural - namespace
     return {
         "status": _global_display_status(result),
@@ -1278,7 +1434,7 @@ def _global_scan_row(result: FileResult, *, run_root: Path) -> dict[str, JsonVal
     }
 
 
-def _global_display_status(result: FileResult) -> str:
+def _global_display_status(result: _InventoryFile) -> str:
     if result.status is ValidationStatus.OK:
         return "PASS"
     if result.diagnostic_class is DiagnosticClass.DOWNSTREAM:
@@ -1292,7 +1448,7 @@ def _global_display_status(result: FileResult) -> str:
     return "ERROR"
 
 
-def _global_signature_counts(results: list[FileResult]) -> dict[str, JsonValue]:
+def _global_signature_counts(results: Sequence[_InventoryFile]) -> dict[str, JsonValue]:
     counts: dict[str, int] = {}
     for result in results:
         signature = failure_signature(result)

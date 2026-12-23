@@ -324,17 +324,23 @@ class ValidateCommandRequest:
             aliases=("target_file", "target_path"),
             warnings=warnings,
         )
+        # The parser exposes the normalized flags under both names for compatibility.
+        parser_normalized = isinstance(namespace, CliRequest) or (
+            isinstance(namespace, Namespace) and isinstance(getattr(namespace, "_command", None), CliCommand)
+        )
         no_version_probe = _coalesce_bool_alias(
             values,
             canonical="no_version_probe",
             aliases=("skip_version_probe",),
             warnings=warnings,
+            parser_normalized=parser_normalized,
         )
         cpu_stats = _coalesce_bool_alias(
             values,
             canonical="cpu_stats",
             aliases=("emit_cpu_stats",),
             warnings=warnings,
+            parser_normalized=parser_normalized,
         )
 
         legacy_timeout = _optional_int_value(
@@ -898,19 +904,20 @@ def _coalesce_bool_alias(
     canonical: str,
     aliases: Sequence[str],
     warnings: list[str],
+    parser_normalized: bool,
 ) -> bool:
     canonical_value = _optional_bool_value(
         values.get(canonical),
         canonical,
     )
     active_aliases = [alias for alias in aliases if _optional_bool_value(values.get(alias), alias)]
-    if canonical_value and active_aliases:
+    if canonical_value and active_aliases and not parser_normalized:
         raise CliAuditCommandError(
             f"--{canonical.replace('_', '-')} cannot be combined with its legacy alias"
         )
     if len(active_aliases) > 1:
         raise CliAuditCommandError("multiple legacy aliases supplied for one option")
-    if active_aliases:
+    if active_aliases and not canonical_value:
         alias = active_aliases[0]
         warnings.append(
             f"legacy --{alias.replace('_', '-')} was normalized to --{canonical.replace('_', '-')}"

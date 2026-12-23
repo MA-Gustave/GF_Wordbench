@@ -157,6 +157,27 @@ def test_resolve_existing_maps_symlink_loop_to_eloop(tmp_path: Path) -> None:
     assert caught.value.filename == os.fspath(first.absolute())
 
 
+def test_resolve_existing_normalizes_windows_link_resolution_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = tmp_path / "loop"
+    error = OSError(errno.EINVAL, "cannot resolve filename")
+    setattr(error, "winerror", 1921)
+
+    def fail(self: Path, strict: bool = False) -> Path:
+        raise error
+
+    monkeypatch.setattr(type(path), "resolve", fail)
+
+    with pytest.raises(OSError) as caught:
+        resolve_existing(path)
+
+    assert caught.value.errno == errno.ELOOP
+    assert caught.value.filename == os.fspath(path)
+    assert caught.value.__cause__ is error
+
+
 def test_resolve_for_output_preserves_missing_component_order(
     tmp_path: Path,
 ) -> None:

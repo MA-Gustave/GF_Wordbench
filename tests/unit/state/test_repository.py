@@ -296,7 +296,8 @@ def test_unsupported_major_fails_closed_without_quarantine(
 ) -> None:
     state_path = tmp_path / CANONICAL_STATE_FILENAME
     document = _document()
-    document["schema_version"] = "2.0"
+    major = int(APP_STATE_SCHEMA_VERSION.split(".", 1)[0])
+    document["schema_version"] = f"{major + 1}.0"
     _write_document(state_path, document)
     original = state_path.read_bytes()
 

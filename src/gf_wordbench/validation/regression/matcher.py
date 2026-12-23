@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 import os
 from pathlib import Path
 from types import MappingProxyType
-from typing import Final, Generic, Literal, TypeAlias, TypeVar
+from typing import Final, Generic, Literal, Protocol, TypeAlias, TypeVar, runtime_checkable
 
 from gf_wordbench.kernel.ids import validate_scenario_id
 from gf_wordbench.kernel.paths import (
@@ -18,7 +18,6 @@ from gf_wordbench.kernel.paths import (
     relative_portable_path,
 )
 from gf_wordbench.kernel.statuses import OverallStatus, ValidationStatus
-from gf_wordbench.runs.models.results import FileResult, RunResult
 from gf_wordbench.validation.scenarios.models import ScenarioResult
 
 SubjectKind: TypeAlias = Literal["run", "file", "scenario"]
@@ -72,7 +71,36 @@ class RunComparableSubject:
         object.__setattr__(self, "subject_id", subject_id)
 
 
-ComparableSubject: TypeAlias = FileResult | ScenarioResult | RunComparableSubject
+@runtime_checkable
+class _FileSubject(Protocol):
+    @property
+    def file_path(self) -> Path: ...
+
+    @property
+    def status(self) -> ValidationStatus: ...
+
+
+class _SourceConfig(Protocol):
+    @property
+    def source_root(self) -> Path: ...
+
+
+@runtime_checkable
+class _ComparableRun(Protocol):
+    @property
+    def run_config(self) -> _SourceConfig: ...
+
+    @property
+    def overall_status(self) -> OverallStatus: ...
+
+    @property
+    def file_results(self) -> Sequence[_FileSubject]: ...
+
+    @property
+    def scenario_results(self) -> Sequence[ScenarioResult]: ...
+
+
+ComparableSubject: TypeAlias = _FileSubject | ScenarioResult | RunComparableSubject
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,14 +178,14 @@ def canonical_file_subject_id(
 
 
 def file_subject_identity(
-    result: FileResult,
+    result: _FileSubject,
     *,
     source_root: Path,
 ) -> SubjectIdentity:
     """Build the canonical identity of one file result."""
 
-    if not isinstance(result, FileResult):
-        raise TypeError("result must be a FileResult")
+    if not isinstance(result, _FileSubject):
+        raise TypeError("result must expose a file path and status")
     if not isinstance(result.status, ValidationStatus):
         raise TypeError("file result status must be a ValidationStatus")
     return SubjectIdentity(
@@ -191,7 +219,7 @@ def run_subject_identity(result: RunComparableSubject) -> SubjectIdentity:
 
 
 def index_comparable_subjects(
-    run_result: RunResult,
+    run_result: _ComparableRun,
     *,
     run_subjects: Iterable[RunComparableSubject] = (),
     include_overall_status: bool = True,
@@ -199,8 +227,8 @@ def index_comparable_subjects(
 ) -> Mapping[SubjectKey, IndexedSubject[ComparableSubject]]:
     """Index one run by stable subject identity without resolving duplicates."""
 
-    if not isinstance(run_result, RunResult):
-        raise TypeError("run_result must be a RunResult")
+    if not isinstance(run_result, _ComparableRun):
+        raise TypeError("run_result must expose configuration, status and results")
     if not isinstance(include_overall_status, bool):
         raise TypeError("include_overall_status must be a boolean")
 
@@ -231,8 +259,8 @@ def index_comparable_subjects(
         )
 
     for position, file_result in enumerate(run_result.file_results):
-        if not isinstance(file_result, FileResult):
-            raise TypeError(f"file_results[{position}] must be a FileResult")
+        if not isinstance(file_result, _FileSubject):
+            raise TypeError(f"file_results[{position}] must expose a file path and status")
         _insert_subject(
             index,
             file_result,
@@ -255,8 +283,8 @@ def index_comparable_subjects(
 
 
 def match_comparable_subjects(
-    previous_run_result: RunResult,
-    current_run_result: RunResult,
+    previous_run_result: _ComparableRun,
+    current_run_result: _ComparableRun,
     *,
     previous_run_subjects: Iterable[RunComparableSubject] = (),
     current_run_subjects: Iterable[RunComparableSubject] = (),
@@ -303,7 +331,7 @@ def subject_status(subject: ComparableSubject) -> ValidationStatus | OverallStat
 
     if isinstance(subject, RunComparableSubject):
         return subject.status
-    if isinstance(subject, FileResult):
+    if isinstance(subject, _FileSubject):
         if not isinstance(subject.status, ValidationStatus):
             raise TypeError("file result status must be a ValidationStatus")
         return subject.status
@@ -323,7 +351,7 @@ def subject_required(subject: ComparableSubject) -> bool | None:
         return subject.required
     if isinstance(subject, RunComparableSubject):
         return True
-    if isinstance(subject, FileResult):
+    if isinstance(subject, _FileSubject):
         return None
     raise TypeError("unsupported comparable subject type")
 
@@ -369,7 +397,7 @@ def _comparison_key(
     return identity.subject_kind, normalized
 
 
-def _source_root(run_result: RunResult) -> Path:
+def _source_root(run_result: _ComparableRun) -> Path:
     """Return the public language source root recorded by the run config.
 
     ``RunConfig.source_root`` resolves to the active

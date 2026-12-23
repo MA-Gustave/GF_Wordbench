@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import webbrowser
+
 import datetime as _dt
 import os
 import re
@@ -248,8 +250,14 @@ class ToggleApp:
         frame = tk.Frame(root, padx=18, pady=16)
         frame.pack(fill="both", expand=True)
 
+        brand_row = tk.Frame(frame)
+        brand_row.pack(fill="x")
+        tk.Button(
+            brand_row, text="kOA · Ouvrir Wormhole", takefocus=True,
+            command=lambda: webbrowser.open_new_tab("http://127.0.0.1:47653/"),
+        ).pack(side="left", padx=(0, 12))
         tk.Label(
-            frame,
+            brand_row,
             text="GF Wordbench — niveau de sortie du compilateur",
             font=("Segoe UI", 11, "bold"),
         ).pack(anchor="w")

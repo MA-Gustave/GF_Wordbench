@@ -159,11 +159,16 @@ def test_canonical_policy_tiers_are_exact() -> None:
     )
 
     expected = {
-        ConfigurationDomain.PROJECT_ROOT: (
+        ConfigurationDomain.PROJECT_ROOT: ((ConfigurationSource.LEGACY_MIGRATION,),),
+        ConfigurationDomain.SELECTED_LANGUAGE_PATH: (
             startup,
-            (ConfigurationSource.ENVIRONMENT_VARIABLE,),
             (ConfigurationSource.APPLICATION_STATE,),
-            (ConfigurationSource.FRAMEWORK_DEFAULT,),
+            (ConfigurationSource.LEGACY_MIGRATION,),
+        ),
+        ConfigurationDomain.VALIDATION_PROFILE: (
+            startup,
+            (ConfigurationSource.APPLICATION_STATE,),
+            (ConfigurationSource.LEGACY_MIGRATION,),
         ),
         ConfigurationDomain.GF_EXECUTABLE: (
             explicit,
@@ -172,6 +177,7 @@ def test_canonical_policy_tiers_are_exact() -> None:
             (ConfigurationSource.PATH_DISCOVERY,),
         ),
         ConfigurationDomain.RGL_ROOT: (
+            (ConfigurationSource.LANGUAGE_PROBE,),
             explicit,
             (ConfigurationSource.ENVIRONMENT_VARIABLE,),
             (ConfigurationSource.APPLICATION_STATE,),
@@ -188,22 +194,27 @@ def test_canonical_policy_tiers_are_exact() -> None:
             (ConfigurationSource.ENVIRONMENT_VARIABLE,),
             (ConfigurationSource.FRAMEWORK_DEFAULT,),
         ),
-        ConfigurationDomain.PROJECT_FIELD: (
+        ConfigurationDomain.PROJECT_FIELD: ((ConfigurationSource.PROJECT_TOML,),),
+        ConfigurationDomain.PROFILE_FIELD: (
+            (ConfigurationSource.VALIDATION_PROFILE,),
             (ConfigurationSource.PROJECT_TOML,),
-            (ConfigurationSource.FRAMEWORK_DEFAULT,),
         ),
         ConfigurationDomain.MODE: (
             explicit,
+            (ConfigurationSource.VALIDATION_PROFILE,),
             (ConfigurationSource.PROJECT_TOML,),
             (ConfigurationSource.FRAMEWORK_DEFAULT,),
         ),
         ConfigurationDomain.TARGET: (
             explicit,
+            (ConfigurationSource.LANGUAGE_PROBE,),
+            (ConfigurationSource.VALIDATION_PROFILE,),
             (ConfigurationSource.PROJECT_TOML,),
             (ConfigurationSource.RUNTIME_DERIVED,),
         ),
         ConfigurationDomain.TIMEOUT: (
             explicit,
+            (ConfigurationSource.VALIDATION_PROFILE,),
             (ConfigurationSource.PROJECT_TOML,),
             (ConfigurationSource.FRAMEWORK_DEFAULT,),
         ),
@@ -224,7 +235,8 @@ def test_policy_rank_equivalence_and_authorization() -> None:
     policy = policy_for(ConfigurationDomain.MODE)
 
     assert policy.rank(ConfigurationSource.CLI) == 0
-    assert policy.rank(ConfigurationSource.PROJECT_TOML) == 1
+    assert policy.rank(ConfigurationSource.VALIDATION_PROFILE) == 1
+    assert policy.rank(ConfigurationSource.PROJECT_TOML) == 2
     assert policy.outranks(
         ConfigurationSource.CLI,
         ConfigurationSource.PROJECT_TOML,
@@ -267,12 +279,10 @@ def test_explicit_values_outrank_project_environment_state_and_defaults(
         _request(
             tmp_path,
             environment=EnvironmentOverrides(
-                project_root="environment-project",
                 output_root="environment-output",
             ),
             candidates={
                 ConfigurationSource.APPLICATION_STATE: {
-                    "project_root": "state-project",
                     "output_root": "state-output",
                     "max_files": 5,
                 },
@@ -285,7 +295,6 @@ def test_explicit_values_outrank_project_environment_state_and_defaults(
                     ),
                 },
                 ConfigurationSource.CLI: {
-                    "project_root": "cli-project",
                     "output_root": "cli-output",
                     "mode": ValidationMode.DIAGNOSTIC,
                     "timeout_sec": 15,
@@ -298,7 +307,6 @@ def test_explicit_values_outrank_project_environment_state_and_defaults(
 
     assert result.issues == ()
     assert result.values is not None
-    assert result.values.project_root == "cli-project"
     assert result.values.output_root == "cli-output"
     assert result.values.mode is ValidationMode.DIAGNOSTIC
     assert result.values.timeout_sec == 15
@@ -306,7 +314,6 @@ def test_explicit_values_outrank_project_environment_state_and_defaults(
     assert result.values.max_files == 12
 
     provenance = _provenance(result)
-    assert provenance["project_root"] is ConfigurationSource.CLI
     assert provenance["output_root"] is ConfigurationSource.CLI
     assert provenance["mode"] is ConfigurationSource.CLI
     assert provenance["timeout_sec"] is ConfigurationSource.CLI
@@ -530,7 +537,7 @@ def test_project_owned_selection_is_copied_without_surface_override(
         "selected_scenarios",
         "release_requires_pgf",
     ):
-        assert provenance[field_path] is ConfigurationSource.PROJECT_TOML
+        assert provenance[field_path] is ConfigurationSource.VALIDATION_PROFILE
 
 
 def test_candidate_mappings_are_frozen_on_request_creation(

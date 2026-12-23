@@ -1702,7 +1702,12 @@ all  → diagnostic
 file → quick
 ```
 
-Legacy `project_root` may be retained as a candidate validation-profile path only when it resolves explicitly and is compatible with a newly selected language context.
+Migrating a nonempty `selected_project_root` records a path hint in
+`last_selected_validation_profile` and a warning. The candidate is the legacy
+root followed by `project/project.toml`, unless that suffix is already present.
+An empty value sets no candidate. Migration selects no language, performs no
+filesystem lookup and grants no approval. Only reuse the hint after explicit
+resolution and a compatibility check against a newly selected language context.
 
 A legacy catalog language ID is not converted through an unbounded filesystem search.
 

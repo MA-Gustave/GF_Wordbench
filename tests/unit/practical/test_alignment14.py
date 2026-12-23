@@ -92,11 +92,11 @@ def test_ambiguous_lexicon_missing_rejected(rgl,tmp_path):
 
 def test_other_six_pilots_remain_static():
     policy=read_policy()
-    other=set(json.loads((PILOTS/'language_catalog.json').read_text())['languages'])-set(policy['languages'])
+    other=set(json.loads((PILOTS/'language_catalog.json').read_text(encoding='utf-8'))['languages'])-set(policy['languages'])
     assert other=={'Cze','Pol','Sqi','Rus','Hrv','Gre'}
     for lang in other:
         assert _validate_pilot(lang)['scenario_count']==15
-        assert 'alignment' not in json.loads((PILOTS/lang/'pilot_manifest.json').read_text())
+        assert 'alignment' not in json.loads((PILOTS/lang/'pilot_manifest.json').read_text(encoding='utf-8'))
 
 
 def test_generated_grammar_cannot_silently_discard_alignment(tmp_path):

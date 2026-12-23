@@ -652,10 +652,10 @@ def test_platform_incompatible_containment_is_rejected(
 
 def test_public_termination_surface_has_one_canonical_owner() -> None:
     assert termination.__all__ == (
-        "DEFAULT_FORCE_WAIT_SEC",
-        "DEFAULT_POLL_INTERVAL_SEC",
         "CancellationToken",
         "ContainmentKind",
+        "DEFAULT_FORCE_WAIT_SEC",
+        "DEFAULT_POLL_INTERVAL_SEC",
         "ProcessContainment",
         "TerminableProcess",
         "TerminationOutcome",

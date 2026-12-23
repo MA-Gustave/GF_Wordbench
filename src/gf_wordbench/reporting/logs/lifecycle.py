@@ -485,7 +485,7 @@ def _append_bytes(
         root=root,
         field_name="path",
     )
-    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT
+    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     if nofollow:
         flags |= nofollow
@@ -518,8 +518,12 @@ def _append_bytes(
 
 def _synchronize_file(path: Path, *, root: Path) -> None:
     destination = _contained_existing_file(path, root=root)
-    descriptor = os.open(destination, os.O_RDONLY)
+    # Windows' CRT requires a writable descriptor for fsync.
+    access = os.O_WRONLY if os.name == "nt" else os.O_RDONLY
+    descriptor = os.open(destination, access | getattr(os, "O_NOFOLLOW", 0))
     try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError("master lifecycle log must be a regular file")
         os.fsync(descriptor)
     finally:
         os.close(descriptor)

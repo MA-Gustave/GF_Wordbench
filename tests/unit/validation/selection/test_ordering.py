@@ -139,18 +139,16 @@ def test_project_relative_posix_path_rejects_path_outside_source_root(
 
 
 @pytest.mark.parametrize(
-    ("path", "source_root", "message"),
-    [
-        (Path("Main.gf"), Path("/source"), "path must be absolute"),
-        (Path("/source/Main.gf"), Path("source"), "source_root must be absolute"),
-    ],
+    "relative_input",
+    ["path", "source_root"],
 )
 def test_project_relative_posix_path_requires_absolute_inputs(
-    path: Path,
-    source_root: Path,
-    message: str,
+    tmp_path: Path,
+    relative_input: str,
 ) -> None:
-    with pytest.raises(ValueError, match=message):
+    path = Path("Main.gf") if relative_input == "path" else tmp_path / "Main.gf"
+    source_root = Path("source") if relative_input == "source_root" else tmp_path
+    with pytest.raises(ValueError, match=f"{relative_input} must be absolute"):
         project_relative_posix_path(path, source_root=source_root)
 
 

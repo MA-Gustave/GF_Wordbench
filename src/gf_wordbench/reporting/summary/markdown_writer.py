@@ -13,15 +13,12 @@ from enum import Enum
 import hashlib
 from pathlib import Path
 import re
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 from urllib.parse import quote
 
 from gf_wordbench.infrastructure.atomic_io import atomic_write_text
 from gf_wordbench.version import __version__
 from gf_wordbench.validation.linguistic_review.service import reviewable_scenario_results
-
-if TYPE_CHECKING:
-    from gf_wordbench.runs.models.results import RunResult
 
 __all__ = (
     "SUMMARY_MARKDOWN_FILENAME",
@@ -98,7 +95,7 @@ class SummaryMarkdownModelError(ValueError):
     """Raised when a run result would produce misleading Markdown."""
 
 
-def build_summary_md(run_result: RunResult) -> str:
+def build_summary_md(run_result: object) -> str:
     """Build canonical ``summary.md`` content from a structured run result."""
 
     _validate_summary_report_input(run_result)
@@ -155,7 +152,7 @@ def build_summary_md(run_result: RunResult) -> str:
     return normalized.rstrip("\n") + "\n"
 
 
-def write_summary_md(run_result: RunResult) -> Path:
+def write_summary_md(run_result: object) -> Path:
     """Atomically write the run-owned Markdown summary and return its path."""
 
     run_paths = _required_attr(run_result, "run_paths")
@@ -483,7 +480,7 @@ def _main_blockers(run_result: Any) -> list[str]:
 
 
 
-def _portable_source_path(run_result: RunResult, path: Path) -> str:
+def _portable_source_path(run_result: object, path: Path) -> str:
     context = _required_attr(_required_attr(run_result, "run_config"), "language_context")
     resolved = path.resolve(strict=False)
     if context is not None:
