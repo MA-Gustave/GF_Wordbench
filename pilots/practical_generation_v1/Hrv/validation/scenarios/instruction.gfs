@@ -1,9 +1,9 @@
 -- Semantic pilot instruction: Positive imperative
 -- Expected meaning (English gloss): Wait!
 -- GF_WORDBENCH_INPUT_SHA256 40bc55471cfc496901e133b61dbf1f8006fa392b244657651fcfb15a59117a64 validation/inputs/DefluensInstruction.gf
--- GF_WORDBENCH_INPUT_SHA256 9d392378f46f7cf58d4dadb191aef9ae57b3898d9d58039359fc928176bb9519 validation/inputs/DefluensInstructionHrv.gf
+-- GF_WORDBENCH_INPUT_SHA256 6ce8989b58ff6e90041a77c093a243ec976d14e09df633021d1ee68d590da42b validation/inputs/DefluensInstructionHrv.gf
 i DefluensInstructionHrv.gf
 ps "GF_WORDBENCH_BEGIN linearize"
-l -lang=DefluensInstructionHrv Realize
+l -unlextext -lang=DefluensInstructionHrv Realize
 ps "GF_WORDBENCH_END linearize"
 q

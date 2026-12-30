@@ -1,5 +1,12 @@
 -- Ars Magna Defluens: future-reference -- DRAFT LEXEMES, NOT A GOLD REFERENCE
-concrete DefluensFutureReferenceHrv of DefluensFutureReference = open SyntaxHrv, ParadigmsHrv in {
+concrete DefluensFutureReferenceHrv of DefluensFutureReference =
+  open SyntaxHrv, ParadigmsHrv, (R = ResHrv) in {
   lincat Statement = Utt ;
-  lin Realize = mkUtt (mkS futureTense (mkCl (mkNP (mkPN "Mira")) (mkV "vratiti"))) ;
+  -- The RGL has no future tense. Use the future auxiliary with the infinitive.
+  oper
+    subject : Utt = mkUtt (mkNP (mkPN "Mira")) ;
+    returnVerb : V = mkV "vratiti" "vratim" "vratio" ;
+  lin Realize = lin Utt {
+    s = subject.s ++ "će" ++ "se" ++ returnVerb.s ! R.VInf
+  } ;
 }

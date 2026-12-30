@@ -58,23 +58,30 @@ class TestPracticalCampaignUI(unittest.TestCase):
         self.assertEqual(tuple(ui.APPROVED_REQUIRED), self.required)
         self.assertTrue(all(x["manifest_issue"] is None for x in self.languages))
 
-    def test_focus_14_is_default_and_matches_review_subset(self):
-        self.assertEqual(14, len(ui.FOCUS14))
-        self.assertEqual(14, len(ui.preferred_14_languages(self.languages)))
-        self.assertEqual(list(ui.FOCUS14), ui.preferred_14_languages(self.languages))
+    def test_recommended_campaign_includes_new_technical_candidates(self):
         from gf_wordbench.practical.review14 import FOCUS14 as review_focus
-        self.assertEqual(tuple(review_focus), ui.FOCUS14)
-        self.assertEqual({'Sqi', 'Cze', 'Pol', 'Rus', 'Hrv', 'Gre'},
-                         {entry['code'] for entry in self.languages} - set(ui.FOCUS14))
+        selected = ui.recommended_languages(self.languages)
+        self.assertEqual([*review_focus, "Hrv", "Rus", "Gre"], selected)
+        self.assertEqual({"Sqi", "Cze", "Pol"},
+                         {entry["code"] for entry in self.languages} - set(selected))
 
-    def test_focus_does_not_auto_expand_when_one_language_missing(self):
-        truncated = [item for item in self.languages if item['code'] != 'Fre']
-        self.assertEqual(13, len(ui.preferred_14_languages(truncated)))
-        self.assertNotIn('Fre', ui.preferred_14_languages(truncated))
-        incomplete = [dict(item, manifest_issue='mismatch') if item['code'] == 'Ger'
+    def test_recommended_campaign_does_not_replace_missing_or_incomplete_pilots(self):
+        selected = ui.recommended_languages(self.languages)
+        truncated = [item for item in self.languages if item["code"] != "Fre"]
+        self.assertEqual([code for code in selected if code != "Fre"], ui.recommended_languages(truncated))
+        incomplete = [dict(item, manifest_issue="mismatch") if item["code"] == "Ger"
                       else item for item in truncated]
-        self.assertEqual(12, len(ui.preferred_14_languages(incomplete)))
-        self.assertNotIn('Ger', ui.preferred_14_languages(incomplete))
+        self.assertEqual([code for code in selected if code not in {"Fre", "Ger"}],
+                         ui.recommended_languages(incomplete))
+
+    def test_older_catalog_retains_its_default_selection(self):
+        clone = self._minimal_repo()
+        path = clone / "pilots/practical_generation_v1/language_catalog.json"
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+        del catalog["recommended_campaign"]
+        path.write_text(json.dumps(catalog), encoding="utf-8")
+        entries, _ = ui.catalog_and_scope(clone)
+        self.assertEqual(list(ui.LEGACY_FOCUS), ui.recommended_languages(entries))
 
     def test_optional_capabilities_never_get_included(self):
         self.assertEqual(5, len(ui.APPROVED_OPTIONAL))

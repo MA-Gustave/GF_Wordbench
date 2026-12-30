@@ -26,8 +26,8 @@
       "abstract_module": "DefluensPastEvent.gf",
       "script": "validation/scenarios/past-event.gfs",
       "gold": "not-approved",
-      "source_sha256": "9de9170e417fba33076cb0c290332fb838ab26292ac8fe6c8aae4c7645984aab",
-      "script_sha256": "44b41cb6449c9d6e70dfbbd1177e45165beec8f4111982316ba178e9687aa87c"
+      "source_sha256": "2872e7bff870ea74156ef65634686c75c2e0d055c6b9a84c74244748a1016d8e",
+      "script_sha256": "091ea188bfd562597425cce87682d665af1108f752f4b7d956f522ee3c5e6ad4"
     },
     {
       "id": "past-state",
@@ -37,8 +37,8 @@
       "abstract_module": "DefluensPastState.gf",
       "script": "validation/scenarios/past-state.gfs",
       "gold": "not-approved",
-      "source_sha256": "e5778eea7d9975a99546314035a525ce1654d342ef1d18a30e22698615b696ae",
-      "script_sha256": "28239065131761fcb289b8a06f097cafbcfdb5ac9e87a677ff97562f5a7525ad"
+      "source_sha256": "705317777daee0a9c975fd20a676c9092504f78fbd91ba5a1225b688838670ae",
+      "script_sha256": "b593e44911be7d6bc453e1b08a7276c9cfe456105ac23e7241927aefd9420387"
     },
     {
       "id": "future-reference",
@@ -48,8 +48,8 @@
       "abstract_module": "DefluensFutureReference.gf",
       "script": "validation/scenarios/future-reference.gfs",
       "gold": "not-approved",
-      "source_sha256": "1f2143b1081cc35ad9f09240052636748b21e86d1bbf41088ebeaa74474c3f42",
-      "script_sha256": "7c16f92f4083ecc5348453509b8c2e0e10ec1936790ca529ef1c217d8e1bc65b"
+      "source_sha256": "dc3bd9d6186bdc6aeb48e395e5ab3bc3f41987b996fb070f0b28448636f8cdeb",
+      "script_sha256": "324090a6273227f32364bd6e0b5e96c4c648c2368cfed947836b3f406f267f1b"
     },
     {
       "id": "factual-negation",
@@ -59,8 +59,8 @@
       "abstract_module": "DefluensFactualNegation.gf",
       "script": "validation/scenarios/factual-negation.gfs",
       "gold": "not-approved",
-      "source_sha256": "647288621f2d0ef77350e7a3ed76483329491f854ad7816e13eb6f2867c3a98f",
-      "script_sha256": "609cdbaebf3853ffbf61df42b3d636ef0f708c4e54ecb7e47269368d91a82801"
+      "source_sha256": "912f5becf2d210b61023109088145c3107bbafab6d93429cd9141150cb969727",
+      "script_sha256": "685cac4c1ab0579683e8f176ee6e3c734aeb4922028d34ce109fbcc9f054be4a"
     },
     {
       "id": "temporal-order",
@@ -70,8 +70,8 @@
       "abstract_module": "DefluensTemporalOrder.gf",
       "script": "validation/scenarios/temporal-order.gfs",
       "gold": "not-approved",
-      "source_sha256": "70ca1a70301b9117a23a3ef8c313e90540a98a3bf46b2aee9bb7df792224790c",
-      "script_sha256": "e6a928787e6d11b8b510b507af35b47d26a61220ab73bb050f8bf42f99a2b3bf"
+      "source_sha256": "ac255ad3f49815652c579f54e0b7c121e0032d9b44b33157f2c0fd923a6a1c91",
+      "script_sha256": "a0ed501e9dfb55f7a6552307d4469ce63fa6c3690e94708e29fa8181f89ec24c"
     },
     {
       "id": "condition-real",
@@ -81,8 +81,8 @@
       "abstract_module": "DefluensConditionReal.gf",
       "script": "validation/scenarios/condition-real.gfs",
       "gold": "not-approved",
-      "source_sha256": "f8fda5a63d524c1d6b3a770733b12c413fe0d32b6827238f8e7407dccac8db93",
-      "script_sha256": "ff07929193e320b1ca3c4c31e17af796a9be90db3fb5d2a2d85df8edadd1b403"
+      "source_sha256": "ef43f9f399ca30397845ca7f01f55461616cf2e24064c20774b79c61374f7859",
+      "script_sha256": "799cb0d5249c3ed9d11a13db4610f4f68771b9186996f5557d60f368067ce3a3"
     },
     {
       "id": "possibility",
@@ -92,8 +92,8 @@
       "abstract_module": "DefluensPossibility.gf",
       "script": "validation/scenarios/possibility.gfs",
       "gold": "not-approved",
-      "source_sha256": "06bf42126976b03384faaa7378f718f02f61b2c63db04de8a3e15ab18a8f6942",
-      "script_sha256": "0b88dbb3136b39f30976fa0a3001f3c36b97a66d60cff61d1c8fd8a176341f8a"
+      "source_sha256": "c6d54a3e720188ebcc937fe7a7963442dffd655166f42f5e33eb295b37d0a639",
+      "script_sha256": "827e558487419f0ba95acbf26ee4fc990acdf12d37e004657d35bc5ec14d33d1"
     },
     {
       "id": "source-attribution",
@@ -103,8 +103,8 @@
       "abstract_module": "DefluensSourceAttribution.gf",
       "script": "validation/scenarios/source-attribution.gfs",
       "gold": "not-approved",
-      "source_sha256": "e731128c2c7a1c22e91631dca6a120f8618d1f87e91244b16ccab56c5d6634bf",
-      "script_sha256": "ddab81ee258152f909a1596fb899302599e217b783ff66df0b5687a651b86543"
+      "source_sha256": "0690c25975e81c5abca7367dad0066a191a056b1c5e9c759d2d4d61dbfae9193",
+      "script_sha256": "15ad40e30da8666f844bc3137072e4946511fe1b16e2a6d8a9ffe3da19a71606"
     },
     {
       "id": "quantity",
@@ -114,8 +114,8 @@
       "abstract_module": "DefluensQuantity.gf",
       "script": "validation/scenarios/quantity.gfs",
       "gold": "not-approved",
-      "source_sha256": "0cbd49510f8907e67161c25251cc4eded372af32295af5c13f6a4e0c24dedcec",
-      "script_sha256": "0cf19270d75cba0740a7b3502a8d49883db8e4bd58dfef2ca735cc5840340ac7"
+      "source_sha256": "9b722714c24a1e5a540b5ce921b6d96a399544a94a26876e0d6a30f359eb417a",
+      "script_sha256": "4c7675aa91d0feefccc20ecd530478f2b11e1fce59e8ac76f9879d3bcffb4462"
     },
     {
       "id": "location",
@@ -136,8 +136,8 @@
       "abstract_module": "DefluensInstruction.gf",
       "script": "validation/scenarios/instruction.gfs",
       "gold": "not-approved",
-      "source_sha256": "9d392378f46f7cf58d4dadb191aef9ae57b3898d9d58039359fc928176bb9519",
-      "script_sha256": "02d0239b95034bda6f3faa6cefe9923a47c5a97e79e7d1ac1ecf5523839c8bbb"
+      "source_sha256": "6ce8989b58ff6e90041a77c093a243ec976d14e09df633021d1ee68d590da42b",
+      "script_sha256": "2bf56946415eba79b7a51dfaf7ae31a17a3e139e89086d0d501e9e5ea3cfb8fa"
     },
     {
       "id": "prohibition",
@@ -147,8 +147,8 @@
       "abstract_module": "DefluensProhibition.gf",
       "script": "validation/scenarios/prohibition.gfs",
       "gold": "not-approved",
-      "source_sha256": "383a965b944d377d93c7318cc10bb23a10a6eed362a71ff561dc7935c1ddab8a",
-      "script_sha256": "2f4fda94b555fa0cc9c20c83eeceb4a81a8497e10fe144fc6025181b07afef70"
+      "source_sha256": "4e9356433c087cdf6becde3feae512fe77962472eda9283586d7c29ddb5d235c",
+      "script_sha256": "94e1beadc2ad9e26a56d4d380569d6088870ad26276b2faa7650aa887a3dec87"
     },
     {
       "id": "obligation",
@@ -158,8 +158,8 @@
       "abstract_module": "DefluensObligation.gf",
       "script": "validation/scenarios/obligation.gfs",
       "gold": "not-approved",
-      "source_sha256": "f2c6399709e274210a573506afb294cd30efa5c247018605b3fcdefd4505979a",
-      "script_sha256": "42dda52440a8616836cb5f2798eba3f11ad8af334352841c3a71fb878c760871"
+      "source_sha256": "e5b39802f5b69be91e06ddaf3f66a750569372f81ab2874f7185491ce6cb033e",
+      "script_sha256": "fc7ea8a809e5afc0ced663bfa029cba86f09c134dfa7353653a36ce2d8f67d5f"
     },
     {
       "id": "conditional-instruction",
@@ -169,8 +169,8 @@
       "abstract_module": "DefluensConditionalInstruction.gf",
       "script": "validation/scenarios/conditional-instruction.gfs",
       "gold": "not-approved",
-      "source_sha256": "fff908b7bbb207d1fb76946d15c30a931830b8ac1ac4b22fbddd05fbbee42411",
-      "script_sha256": "11530823835fcee6a5f2a4652375db7a80b73fb6688f0126a18ebaa3602c0c02"
+      "source_sha256": "295b08e51d2d3f295870f29fb343e782afe147bccc12505deab50970483093af",
+      "script_sha256": "535afb6ba318646dec0686c88efa4533e8de44fcb44ad862f0b80e2be30c69f5"
     }
   ]
 }

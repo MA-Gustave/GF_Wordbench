@@ -2,6 +2,10 @@
   "schema_id": "defluens.pilot-language-catalog",
   "schema_version": "1.0",
   "note": "Unreviewed seed lexemes for mechanical GF probing ONLY; no semantic equivalence/gold or coverage proof.",
+  "recommended_campaign": [
+    "Eng", "Fre", "Spa", "Ger", "Dut", "Swe", "Dan",
+    "Nor", "Nno", "Fin", "Est", "Afr", "Ita", "Por", "Hrv", "Rus", "Gre"
+  ],
   "default_campaign": [
     "Eng",
     "Fre",

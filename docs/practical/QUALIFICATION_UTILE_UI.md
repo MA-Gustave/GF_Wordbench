@@ -56,10 +56,11 @@ Adjust paths with the `…` buttons if needed. The default **per-probe time limi
 
 ## Buttons and workflow
 
-1. **Détecter:** reload the prepared pilot catalog and the RGL inventory. The 14-language focus (`Eng Fre Spa Ger Dut Swe Dan Nor Nno Fin Est Afr Ita Por`) is selected by default **only where pilots are present and conforming**. The **14 retenues** button restores that selection; **20 pilotes** explicitly selects every complete prepared pilot, including the six with known technical failures. User selection is still possible. A missing focus pilot is not silently substituted.
+1. **Détecter** reloads the pilot catalog and RGL inventory. The **Langues retenues** button restores the catalog's recommended selection, limited to present and conforming pilots. **Tous les pilotes** also includes the Albanian, Czech, and Polish profiles for diagnostics.
 
-   The 14-language focus means 15/15 *technical candidates* in the observed
-   campaign, **not** 14 certified languages.
+   The recommended selection contains 17 languages. Croatian (`Hrv`), Russian
+   (`Rus`), and Modern Greek (`Gre`) each produced 15/15 technical candidates
+   with GF 3.12. The historical 14-language review retains its original scope.
 2. **Vérifier les profils:** run `python -m gf_wordbench.practical.batch check --languages ...`. This validates the locked scripts and inputs without starting GF.
 3. **Smoke:** run the same preflight automatically, then `run --mode smoke` (the single `factual-present` probe per selected language).
 4. **Full:** run the same preflight automatically, then `run --mode full` (15 required scenarios per selected language), with a confirmation dialog.

@@ -11,15 +11,21 @@ SPEC=importlib.util.spec_from_file_location('defluens_core_builder',TOOLS)
 mod=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
-@pytest.mark.parametrize('language,profile,concrete', [('fr',mod.CORE_FR,'DefluensCoreFre'),('en',mod.CORE_EN,'DefluensCoreEng')])
-def test_typed_candidate_builder_stages_immutable_artifacts(language,profile,concrete,tmp_path, fake_gf):
+@pytest.mark.parametrize('language,profile,concrete,language_dirs', [
+    ('fr', mod.CORE_FR, 'DefluensCoreFre', ('french', 'romance')),
+    ('en', mod.CORE_EN, 'DefluensCoreEng', ('english',)),
+    ('hr', 'defluens-core-hr-1', 'DefluensCoreHrv', ('croatian',)),
+    ('ru', 'defluens-core-ru-1', 'DefluensCoreRus', ('russian',)),
+    ('el', 'defluens-core-el-1', 'DefluensCoreGre', ('greek',)),
+])
+def test_typed_candidate_builder_stages_immutable_artifacts(language,profile,concrete,language_dirs,tmp_path, fake_gf):
     sa=tmp_path/'sa';source=sa/'profiles'/mod.CORE_SOURCE;source.mkdir(parents=True)
     for fn in [mod.CORE_ABSTRACT+'.gf',concrete+'.gf',
                f'bridge.{language}.json',f'lexicon.{language}.json',
                f'profile.{language}.json',f'conformance.{language}.suite.json']:
         (source/fn).write_text('test-'+fn,encoding='utf-8')
     rgl=tmp_path/'rgl'
-    for sub in ('api','abstract', 'english' if language=='en' else 'french','common','prelude',*(() if language=='en' else ('romance',))):
+    for sub in ('api', 'abstract', *language_dirs, 'common', 'prelude'):
         (rgl/'src'/sub).mkdir(parents=True,exist_ok=True)
     gf = fake_gf(tmp_path / 'gf', 'from pathlib import Path\nPath("DefluensCore.pgf").write_bytes(b"FAKE-GF-DOES-NOT-CERTIFY-LINGUISTICS")\n')
     result=mod.build(sa_root=sa,gf_exe=gf,rgl_root=rgl,destination=tmp_path/'out',profile_id=profile)

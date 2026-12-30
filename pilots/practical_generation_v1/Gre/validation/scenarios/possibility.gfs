@@ -1,7 +1,7 @@
 -- Semantic pilot possibility: Possibility, not fact
 -- Expected meaning (English gloss): Mira can return.
 -- GF_WORDBENCH_INPUT_SHA256 750976be69979a05610fd429013cedbaa2be0b694f27baf904264cf4fc1b4713 validation/inputs/DefluensPossibility.gf
--- GF_WORDBENCH_INPUT_SHA256 ff3971d199e9827ca8ce419cde4cbfdcc542acee4fc78187fe7f03f2c55efc7a validation/inputs/DefluensPossibilityGre.gf
+-- GF_WORDBENCH_INPUT_SHA256 4e410d10de9a213ac58110a41183dd7efc97fbbb89313a2f16e7ad103204c9a3 validation/inputs/DefluensPossibilityGre.gf
 i DefluensPossibilityGre.gf
 ps "GF_WORDBENCH_BEGIN linearize"
 l -lang=DefluensPossibilityGre Realize

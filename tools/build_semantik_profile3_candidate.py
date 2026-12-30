@@ -36,6 +36,13 @@ ATTRIBUTE_CONCRETE = 'DefluensAttributeFre'
 ATTRIBUTE_ABSTRACT = 'DefluensAttribute'
 CORE_FR = 'defluens-core-fr-1'
 CORE_EN = 'defluens-core-en-1'
+CORE_CONCRETES = {
+    CORE_FR: ('fr', 'Fre', ('french', 'romance')),
+    CORE_EN: ('en', 'Eng', ('english',)),
+    'defluens-core-hr-1': ('hr', 'Hrv', ('croatian',)),
+    'defluens-core-ru-1': ('ru', 'Rus', ('russian',)),
+    'defluens-core-el-1': ('el', 'Gre', ('greek',)),
+}
 CORE_SOURCE = 'defluens-core-1'
 CORE_ABSTRACT = 'DefluensCore'
 
@@ -87,12 +94,12 @@ def build(*, sa_root: Path, gf_exe: Path, destination: Path, timeout: float = 12
     then the previous candidate is retained as a timestamped backup.
     """
     sa_root, destination = sa_root.expanduser().resolve(), destination.expanduser().resolve()
-    if profile_id not in (PROFILE, ATTRIBUTE_PROFILE, CORE_FR, CORE_EN):
+    if profile_id not in (PROFILE, ATTRIBUTE_PROFILE, *CORE_CONCRETES):
         raise ValueError('Unknown SemantiK candidate profile')
     use_attribute = profile_id == ATTRIBUTE_PROFILE
-    use_core = profile_id in (CORE_FR, CORE_EN)
-    core_language = 'fr' if profile_id == CORE_FR else 'en'
-    concrete = ('DefluensCoreFre' if core_language == 'fr' else 'DefluensCoreEng') if use_core else (ATTRIBUTE_CONCRETE if use_attribute else CONCRETE)
+    use_core = profile_id in CORE_CONCRETES
+    core_language, gf_suffix, language_dirs = CORE_CONCRETES.get(profile_id, ('fr', 'Fre', ('french', 'romance')))
+    concrete = f'DefluensCore{gf_suffix}' if use_core else (ATTRIBUTE_CONCRETE if use_attribute else CONCRETE)
     abstract = CORE_ABSTRACT if use_core else (ATTRIBUTE_ABSTRACT if use_attribute else 'Konstellation')
     runtime_set = profile_id if (use_attribute or use_core) else RUNTIME_SET
     profile = sa_root / 'profiles' / (CORE_SOURCE if use_core else profile_id)
@@ -109,7 +116,7 @@ def build(*, sa_root: Path, gf_exe: Path, destination: Path, timeout: float = 12
     if use_attribute or use_core:
         if rgl_root is None: raise ValueError('RGL root is required for the RGL-backed candidate grammar')
         rgl_root = rgl_root.expanduser().resolve()
-        modules = ('api','abstract','english','common','prelude') if use_core and core_language=='en' else ('api','abstract','french','romance','common','prelude')
+        modules = ('api', 'abstract', *language_dirs, 'common', 'prelude')
         for name in modules:
             path = rgl_root/'src'/name
             if not path.is_dir(): raise FileNotFoundError('RGL module directory is missing: '+str(path))
@@ -239,7 +246,7 @@ def main(argv=None) -> int:
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--semantik-root',type=Path,default=DEFAULT_SA)
     p.add_argument('--gf-exe',type=Path,default=DEFAULT_GF)
-    p.add_argument('--profile',choices=[PROFILE,ATTRIBUTE_PROFILE,CORE_FR,CORE_EN],default=PROFILE)
+    p.add_argument('--profile', choices=[PROFILE, ATTRIBUTE_PROFILE, *CORE_CONCRETES], default=PROFILE)
     p.add_argument('--rgl-root',type=Path,help='Required for RGL-backed attribute candidate')
     p.add_argument('--output',type=Path,default=None)
     p.add_argument('--timeout',type=float,default=120)

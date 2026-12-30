@@ -22,10 +22,9 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 APP_VERSION = "1.1"
-# Exact bounded subset used by WordBench practical.review14.FOCUS14.
-# A default selection is NOT a linguistic certification.
-FOCUS14 = ("Eng", "Fre", "Spa", "Ger", "Dut", "Swe", "Dan",
-           "Nor", "Nno", "Fin", "Est", "Afr", "Ita", "Por")
+# Fallback for catalogs from before recommended_campaign was introduced.
+LEGACY_FOCUS = ("Eng", "Fre", "Spa", "Ger", "Dut", "Swe", "Dan",
+                "Nor", "Nno", "Fin", "Est", "Afr", "Ita", "Por")
 APPROVED_REQUIRED = (
     "factual-present", "past-event", "past-state", "future-reference", "factual-negation",
     "temporal-order", "condition-real", "possibility", "source-attribution", "quantity",
@@ -82,6 +81,13 @@ def catalog_and_scope(wordbench: Path) -> tuple[list[dict], tuple[str, ...]]:
         raise ValueError("Catalogue des langues WordBench invalide")
     if len(campaign) != len(set(campaign)):
         raise ValueError("Langues dupliquées dans la campagne")
+    recommended = catalog.get("recommended_campaign", list(LEGACY_FOCUS))
+    if (not isinstance(recommended, list) or
+            not all(isinstance(code, str) for code in recommended) or
+            len(recommended) != len(set(recommended)) or
+            ("recommended_campaign" in catalog and not set(recommended).issubset(campaign))):
+        raise ValueError("Sélection recommandée invalide dans le catalogue")
+    recommendation_order = {code: i for i, code in enumerate(recommended)}
     result = []
     pilots_root = catalog_path.parent
     for code in campaign:
@@ -102,18 +108,15 @@ def catalog_and_scope(wordbench: Path) -> tuple[list[dict], tuple[str, ...]]:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             manifest_issue = str(exc)[:250]
         result.append({"code": code, "name": LANGUAGE_NAMES.get(code, code), "rgl": rgl_dir,
-                       "manifest_issue": manifest_issue})
+                       "manifest_issue": manifest_issue, "recommendation_order": recommendation_order.get(code)})
     return result, tuple(APPROVED_REQUIRED)
 
 
-def preferred_14_languages(available: list[dict]) -> list[str]:
-    """Only select prepared, conforming members of the bounded 14-language focus.
-
-    An absent or incomplete language is never silently replaced by a different
-    language merely to reach fourteen.
-    """
-    eligible = {entry["code"] for entry in available if not entry["manifest_issue"]}
-    return [code for code in FOCUS14 if code in eligible]
+def recommended_languages(available: list[dict]) -> list[str]:
+    """Select conforming pilots in the catalog's recommended order."""
+    eligible = [entry for entry in available
+                if entry["recommendation_order"] is not None and not entry["manifest_issue"]]
+    return [entry["code"] for entry in sorted(eligible, key=lambda entry: entry["recommendation_order"])]
 
 
 def detected_rgl_codes(rgl: Path, prepared: set[str]) -> list[str]:
@@ -217,7 +220,7 @@ def load_summary_from_new_run(output: Path, mode: str, before: set[str]) -> tupl
 class QualificationWindow:
     def __init__(self) -> None:
         self.root = tk.Tk()
-        self.root.title("GF WordBench — Qualification utile (14 langues recommandées)")
+        self.root.title("GF WordBench — Qualification utile")
         self.root.geometry("1210x835")
         self.root.minsize(980, 760)
         self.events: queue.Queue = queue.Queue()
@@ -283,7 +286,7 @@ class QualificationWindow:
         ).pack(side="left", padx=(0, 12))
         tk.Label(header, text="GF WordBench  /  Qualification utile", bg=NAVY, fg="white",
                  font=("Segoe UI", 18, "bold")).pack(anchor="w")
-        tk.Label(header, text="14 langues retenues par défaut · 15 capacités utiles · 5 facultatives exclues · candidats non certifiés",
+        tk.Label(header, text="15 capacités utiles · 5 facultatives exclues · candidats non certifiés",
                  bg=NAVY, fg="#D7E6EC", font=("Segoe UI", 10)).pack(anchor="w", pady=(4, 0))
         tabs = ttk.Notebook(page)
         tabs.pack(fill="both", expand=True, pady=(9, 2))
@@ -317,8 +320,8 @@ class QualificationWindow:
         selection.pack(fill="x", pady=(0, 6))
         self.refresh_button = ttk.Button(selection, text="Détecter", command=self.refresh_catalog)
         self.refresh_button.pack(side="left", padx=(0, 5))
-        ttk.Button(selection, text="14 retenues", command=self._select_focus14).pack(side="left", padx=(0, 5))
-        ttk.Button(selection, text="20 pilotes", command=self._select_all).pack(side="left", padx=(0, 5))
+        ttk.Button(selection, text="Langues retenues", command=self._select_recommended).pack(side="left", padx=(0, 5))
+        ttk.Button(selection, text="Tous les pilotes", command=self._select_all).pack(side="left", padx=(0, 5))
         ttk.Button(selection, text="Aucun", command=self._select_none).pack(side="left")
         self.tree_count = ttk.Label(selection, text="", foreground=SLATE)
         self.tree_count.pack(side="right")
@@ -420,17 +423,18 @@ class QualificationWindow:
             self.row_status[code] = state
             self.language_tree.insert("", "end", iid=code,
                                       values=(code, entry["name"], entry["rgl"], state))
-        selected = preferred_14_languages(available)
+        selected = recommended_languages(available)
+        recommended_count = sum(entry["recommendation_order"] is not None for entry in available)
         if selected:
             self.language_tree.selection_set(*selected)
         outside = detected_rgl_codes(Path(self.rgl.get()), set(self.codes))
         self._selected_count()
-        self.overview.set(f"{len(selected)}/14 langues retenues présélectionnées; "
+        self.overview.set(f"{len(selected)}/{recommended_count} langues retenues présélectionnées; "
                           f"{len(self.codes)} pilotes préparés au total.\n"
                           f"{len(outside)} autres codes RGL hors campagne.\n"
                           "Full : 15 capacités utiles, 5 facultatives exclues.\n"
                           "Vérification systématique avant GF. Résultats non certifiés.")
-        self._log(f"Catalogue : {len(selected)} langues du groupe de 14 sélectionnées "
+        self._log(f"Catalogue : {len(selected)} langues du groupe de {recommended_count} sélectionnées "
                   f"sur {len(self.codes)} pilotes; {len(outside)} autres RGL sans pilote.")
 
     def _selected_count(self, _event: object = None) -> None:
@@ -442,8 +446,8 @@ class QualificationWindow:
             self.language_tree.selection_remove(*chosen)
         self._selected_count()
 
-    def _select_focus14(self) -> None:
-        selected = preferred_14_languages(list(self.items.values()))
+    def _select_recommended(self) -> None:
+        selected = recommended_languages(list(self.items.values()))
         if selected:
             self.language_tree.selection_set(*selected)
         else:

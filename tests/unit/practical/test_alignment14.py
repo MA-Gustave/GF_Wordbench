@@ -142,30 +142,56 @@ def test_fresh_unaligned_english_module_can_be_repaired_and_relocked(rgl,tmp_pat
     assert _validate_pilot('Eng',pilots_root=pilots)['status']=='preflight_ok'
 
 
-def test_compare_requires_current_210_source_locks_and_preserves_non_certification(tmp_path):
+@pytest.mark.parametrize(('extra_languages', 'fault', 'reason'), [
+    pytest.param((), None, None, id='historical'),
+    pytest.param(('Gre', 'Hrv', 'Rus'), None, None, id='expanded'),
+    pytest.param(('Gre', 'Hrv', 'Rus'), 'stale', 'does not match current', id='stale-source'),
+    pytest.param(('Gre', 'Hrv', 'Rus'), 'proof', 'candidate proof differs', id='inconsistent-proof'),
+    pytest.param(('Gre', 'Hrv', 'Rus'), 'missing', 'exact 14 x 15 historical scenarios', id='missing-scenario'),
+])
+def test_compare_requires_current_210_source_locks_and_preserves_non_certification(
+    tmp_path, extra_languages, fault, reason,
+):
     from zipfile import ZipFile
     from gf_wordbench.practical.alignment_compare import BASELINE, compare_archive, locate_latest_matching_batch
     baseline=json.loads(BASELINE.read_text(encoding='utf8'))
+    historical_languages = read_policy()['languages']
     hashes={}
-    for code in read_policy()['languages']:
+    for code in (*historical_languages, *extra_languages):
         manifest=json.loads((PILOTS/code/'pilot_manifest.json').read_text(encoding='utf8'))
         hashes.update({(code,i['id']):(i['source_sha256'],i['script_sha256']) for i in manifest['scenarios']})
     rows=baseline['assessments']
     runname='defluens-batch-full-20261103T235959Z-example'
     path=tmp_path/(runname+'.zip')
     with ZipFile(path,'w') as z:
-        for code in read_policy()['languages']:
+        for code in (*historical_languages, *extra_languages):
             report={'schema_id':'defluens.pilot-run','language':code,'scenarios':[]}
-            for entry in [a for a in rows if a['language']==code]:
-                scenario=entry['scenario_id'];key=(code,scenario)
-                candidate=entry['candidate']+' nouveau' if key==('Eng','factual-present') else entry['candidate']
+            template_language = 'Eng' if code in extra_languages else code
+            for entry in [a for a in rows if a['language'] == template_language]:
+                scenario = entry['scenario_id']
+                key = (code, scenario)
+                changed = key == ('Eng', 'factual-present')
+                if changed and fault == 'missing':
+                    continue
+                candidate = entry['candidate'] + ' nouveau' if changed else entry['candidate']
+                source_hash, script_hash = hashes[key]
+                if changed and fault == 'stale':
+                    source_hash = '0' * 64
                 report['scenarios'].append({'id':scenario,'candidate':candidate,
-                    'source_sha256':hashes[key][0],'script_sha256':hashes[key][1],
+                    'source_sha256':source_hash,'script_sha256':script_hash,
                     'status':'candidate_for_review'})
-                z.writestr(f'{runname}/languages/defluens-pilot-{code}-a/scenarios/{scenario}.candidate.txt',candidate+'\n')
+                proof = 'mismatching candidate' if changed and fault == 'proof' else candidate
+                z.writestr(f'{runname}/languages/defluens-pilot-{code}-a/scenarios/{scenario}.candidate.txt',proof+'\n')
             z.writestr(f'{runname}/languages/defluens-pilot-{code}-a/pilot_run.json',json.dumps(report))
+    if fault:
+        with pytest.raises(ValueError, match=reason):
+            compare_archive(path)
+        with pytest.raises(ValueError, match='No completed batch ZIP'):
+            locate_latest_matching_batch(tmp_path)
+        return
     result=compare_archive(path)
     assert result['totals']['scenarios']==210
+    assert set(result['by_language']) == set(historical_languages)
     assert result['totals']['output_changed']==1
     assert result['gold_approved'] is False
     assert result['semantic_coverage_verified'] is False

@@ -1,11 +1,10 @@
-"""Compare new 14-language GF outputs to the historical AI-reviewed baseline.
+"""Compare GF outputs for the 14 historical languages to the AI-reviewed baseline.
 
 A source-matching replay is required. Differences are *not* automatic fixes or
 semantic certification. Read-only ZIP parsing, no GF execution and no .gold.
 """
 from __future__ import annotations
 
-from collections import Counter
 import json
 from pathlib import Path
 from typing import Any
@@ -16,7 +15,7 @@ from gf_wordbench.practical.alignment14 import PILOTS, read_policy
 BASELINE = Path(__file__).resolve().parents[3] / 'evidence' / 'baselines' / 'AI_14_langues_210_scenarios_20261103.json'
 
 
-def _batch_items(archive: Path) -> dict[tuple[str, str], dict[str, Any]]:
+def _batch_items(archive: Path, languages: set[str]) -> dict[tuple[str, str], dict[str, Any]]:
     archive = archive.resolve(strict=True)
     result: dict[tuple[str, str], dict[str, Any]] = {}
     with ZipFile(archive) as z:
@@ -27,6 +26,8 @@ def _batch_items(archive: Path) -> dict[tuple[str, str], dict[str, Any]]:
             if raw.get('schema_id') != 'defluens.pilot-run':
                 raise ValueError(f'Unexpected run schema: {n}')
             code = raw['language']
+            if code not in languages:
+                continue
             for entry in raw['scenarios']:
                 key = code, entry['id']
                 if key in result:
@@ -54,6 +55,21 @@ def current_hashes(pilots_root: Path = PILOTS) -> dict[tuple[str, str], tuple[st
     return hashes
 
 
+def _matching_batch_items(
+    archive: Path, hashes: dict[tuple[str, str], tuple[str, str]],
+) -> dict[tuple[str, str], dict[str, Any]]:
+    languages = {code for code, _ in hashes}
+    items = _batch_items(archive, languages)
+    if items.keys() != hashes.keys():
+        raise ValueError(f'Archive must contain the exact 14 x 15 historical scenarios; got {len(items)}')
+    stale = [f'{language}/{scenario}' for (language, scenario), entry in items.items()
+             if (entry['source_sha256'], entry['script_sha256']) != hashes[(language, scenario)]]
+    if stale:
+        raise ValueError('Campaign ZIP does not match current aligned WordBench sources: '
+                         + ', '.join(stale[:5]) + (' ...' if len(stale)>5 else ''))
+    return items
+
+
 def compare_archive(archive: Path, *, baseline: Path = BASELINE,
                     pilots_root: Path = PILOTS) -> dict[str, Any]:
     source = json.loads(baseline.read_text(encoding='utf-8'))
@@ -61,14 +77,9 @@ def compare_archive(archive: Path, *, baseline: Path = BASELINE,
         raise ValueError('Historical assessment must contain 210 scenarios')
     old = {(x['language'], x['scenario_id']): x for x in source['assessments']}
     hashes = current_hashes(pilots_root)
-    new = _batch_items(archive)
-    if set(new) != set(old) or set(new) != set(hashes):
-        raise ValueError(f'Archive must contain the exact 14 x 15 scenarios; got {len(new)}')
-    stale = [f'{l}/{s}' for (l,s),entry in new.items() if
-             (entry['source_sha256'],entry['script_sha256']) != hashes[(l,s)]]
-    if stale:
-        raise ValueError('Campaign ZIP does not match current aligned WordBench sources: '
-                         + ', '.join(stale[:5]) + (' ...' if len(stale)>5 else ''))
+    if hashes.keys() != old.keys():
+        raise ValueError('Current WordBench scenarios differ from the historical assessment')
+    new = _matching_batch_items(archive, hashes)
     rows=[]
     for key in sorted(old):
         initial, latest = old[key],new[key]
@@ -107,17 +118,14 @@ def compare_archive(archive: Path, *, baseline: Path = BASELINE,
 def locate_latest_matching_batch(batch_dir: Path, *, pilots_root: Path = PILOTS) -> Path:
     if not batch_dir.is_dir():
         raise ValueError(f'Reports directory missing: {batch_dir}')
+    hashes = current_hashes(pilots_root)
     mismatches=[]
     for zip_path in sorted(batch_dir.glob('defluens-batch-full-*.zip'),key=lambda p:p.name,reverse=True):
         try:
-            mapping = _batch_items(zip_path)
-            hashes = current_hashes(pilots_root)
-            if set(mapping)==set(hashes) and all((item['source_sha256'],item['script_sha256']) == hashes[k]
-                                                  for k,item in mapping.items()):
-                return zip_path
-            mismatches.append(zip_path.name)
+            _matching_batch_items(zip_path, hashes)
+            return zip_path
         except (ValueError, OSError, KeyError):
             mismatches.append(zip_path.name)
-    raise ValueError('No completed 14-language batch ZIP matches the new source hashes. '
+    raise ValueError('No completed batch ZIP matches the new source hashes for all 14 historical languages. '
                      'Run Lancer_Alignement_14_Langues.bat full first. '
                      f'Archives inspected: {len(mismatches)}')

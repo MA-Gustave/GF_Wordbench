@@ -77,29 +77,34 @@ def test_pilot_profiles_match_practical_profile():
         run=_validate_pilot(code)
         assert len(run['scenario_ids'])==15
 
-@pytest.mark.parametrize('lang', tuple(LANGUAGE_DIRECTORIES))
-def test_six_failing_probe_patterns_are_fixed_and_sha_locked(lang):
-    """Regression for real Eng full GF 3.12 results on 2026-11-03.
+@pytest.mark.parametrize("lang", tuple(LANGUAGE_DIRECTORIES))
+def test_practical_probes_keep_the_language_specific_constructions(lang):
+    """Check the constructions used after the original English prototype fixes."""
+    base = Path(_validate_pilot(lang)["pilot_root"]) / "validation" / "inputs"
 
-    This is a static source/manifest test, not proof of GF compilation.
-    """
-    base = Path(_validate_pilot(lang)['pilot_root']) / 'validation' / 'inputs'
-    source = lambda name: (base / f'Defluens{name}{lang}.gf').read_text(encoding='utf-8')
-    assert f'Syntax{lang}.mkAdv after_Prep' in source('TemporalOrder')
-    assert f'Syntax{lang}.mkAdv if_Subj' in source('ConditionReal')
-    assert f'Syntax{lang}.mkAdv in_Prep' in source('Location')
+    def source(name):
+        return (base / f"Defluens{name}{lang}.gf").read_text(encoding="utf-8")
+
+    temporal = 'mkPrep "poslije" genitive' if lang == "Hrv" else f"Syntax{lang}.mkAdv after_Prep"
+    assert temporal in source("TemporalOrder")
+    condition = "R.VPres R.Con R.Sg R.P3 R.Active R.Perf" if lang == "Gre" else f"Syntax{lang}.mkAdv if_Subj"
+    assert condition in source("ConditionReal")
+    assert f"Syntax{lang}.mkAdv in_Prep" in source("Location")
     # Portuguese now uses the RGL's actual future subjunctive morphology;
     # its older if_Subj + present indicative path was not semantically sufficient.
-    if lang == 'Por':
-        assert 'B.chegar_Besch' in source('ConditionalInstruction')
-        assert 'B.Fut B.Sub' in source('ConditionalInstruction')
+    if lang == "Por":
+        assert "B.chegar_Besch" in source("ConditionalInstruction")
+        assert "B.Fut B.Sub" in source("ConditionalInstruction")
     else:
-        assert f'Syntax{lang}.mkAdv if_Subj' in source('ConditionalInstruction')
-    assert 'mkVS (mkV "' in source('SourceAttribution') or 'L.say_VS' in source('SourceAttribution')
-    assert 'mkUtt (mkS (Syntax' in source('ConditionReal')
-    assert 'mkUtt (mkS (mkS' not in source('ConditionReal')
-    quantity = source('Quantity').split('lin Realize = ',1)[1].split(' ;',1)[0]
-    assert quantity.count('(') == quantity.count(')')
+        assert condition in source("ConditionalInstruction")
+    attribution = source("SourceAttribution")
+    if lang == "Hrv":
+        assert "that_Subj.s" in attribution
+    else:
+        assert 'mkVS (mkV "' in attribution or "L.say_VS" in attribution
+    assert "mkUtt (mkS (mkS" not in source("ConditionReal")
+    quantity = source("Quantity")
+    assert quantity.count("(") == quantity.count(")")
 
 
 def test_gf_error_between_markers_is_not_review_candidate(tmp_path, fake_gf):

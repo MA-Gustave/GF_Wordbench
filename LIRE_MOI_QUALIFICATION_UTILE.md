@@ -11,11 +11,11 @@ L'application utilise le véritable module `gf_wordbench.practical.batch` :
 - **Smoke** : une seule sonde par langue, après vérification.
 - **Full** : les **15 capacités obligatoires** de la documentation, après vérification.
 
-Les **5 capacités facultatives sont exclues**. Les langues détectées dans la RGL mais sans pilote WordBench ne sont pas exécutées. Le catalogue fourni contient **20 langues préparées**. Les **14 langues retenues**
-(`Eng Fre Spa Ger Dut Swe Dan Nor Nno Fin Est Afr Ita Por`) sont maintenant
-présélectionnées par défaut. Les six autres restent disponibles via
-**20 pilotes** pour les diagnostics. Aucun succès technique n'est une
-certification linguistique.
+Le catalogue contient **20 pilotes**. Les **17 langues retenues** sont
+présélectionnées, y compris le croate (`Hrv`), le russe (`Rus`) et le grec
+moderne (`Gre`), qui produisent chacun 15 sorties avec GF 3.12.
+Le bouton **Tous les pilotes** inclut aussi l'albanais, le tchèque et le
+polonais pour les diagnostics. Les 5 capacités facultatives restent hors du lot.
 
 Les résultats restent des **phrases candidates, non certifiées**. Aucun gold, RuntimeSet, ni publication n'est créé.
 

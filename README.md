@@ -6,11 +6,12 @@
 > **Référence de développement multilingue :** [Architecture multilingue du dépôt](docs/MULTILINGUE_ARCHITECTURE.md). Elle décrit le fonctionnement cible achevé et prévaut sur les anciennes orientations linguistiques. Les [adaptations et vérifications du code](docs/CODE_A_METTRE_A_JOUR_MULTILINGUE.md) sont suivies séparément. Les états de version, preuves historiques, verrous et contrats d’exécution propriétaires restent inchangés.
 <!-- koa-multilingual-v6-20261129:end -->
 
-> **Integrated practical qualification (2026-11-05):** The main desktop
+> **Integrated practical qualification** — The main desktop
 > window now offers **Run → Practical Qualification (15 capabilities)…** and a
 > corresponding button. This opens the existing candidate-only `.pyw` with
-> the 14 reviewed-focus languages preselected. The other six pilot languages
-> remain available for diagnostic selection; no human certification is implied.
+> the 17 technical candidates from the catalog preselected. The three other
+> pilot languages remain available for diagnostic selection. Review status is
+> reported separately from the technical result.
 > See [the practical GUI guide](docs/practical/QUALIFICATION_UTILE_UI.md).
 >
 > **Nouveau : Campagne Ars Magna Defluens sur 20 langues.** Dans PowerShell :

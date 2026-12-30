@@ -13,6 +13,9 @@ from pathlib import Path, PurePosixPath
 import re
 from zipfile import ZipFile, BadZipFile
 
+from gf_wordbench.practical.pilot import LANGUAGE_DIRECTORIES
+
+# The wire handoff describes the historical SemantiK projection of the pilot catalog.
 LANGUAGES = ('Eng','Fre','Spa','Ger','Dut','Swe','Dan','Nor','Nno','Fin','Est','Afr','Ita','Por')
 # Existing SA v1 operations: a suggested correspondence, not an admitted bridge.
 CROSSWALK = {
@@ -64,12 +67,21 @@ def build_handoff(archive: Path) -> dict:
         batch = _load_json(z, summaries[0])
         if batch.get('schema_id') != 'defluens.pilot-batch' or batch.get('mode') != 'full':
             raise ValueError('requires a full WordBench practical campaign')
+        entries = batch.get('entries')
+        if not isinstance(entries, list):
+            raise ValueError('missing batch language inventory')
+        declared_languages = set()
+        for entry in entries:
+            lang = entry.get('language') if isinstance(entry, dict) else None
+            if not isinstance(lang, str) or lang not in LANGUAGE_DIRECTORIES or lang in declared_languages:
+                raise ValueError('invalid or duplicated batch language identity')
+            declared_languages.add(lang)
         items = []
         seen = set()
         for name in sorted(n for n in members if n.endswith('/pilot_run.json')):
             run = _load_json(z,name)
             lang = run.get('language')
-            if lang not in LANGUAGES or lang in seen:
+            if not isinstance(lang, str) or lang not in LANGUAGE_DIRECTORIES or lang in seen:
                 raise ValueError('invalid or duplicated language report')
             seen.add(lang)
             scenarios = run.get('scenarios')
@@ -78,7 +90,8 @@ def build_handoff(archive: Path) -> dict:
             for s in scenarios:
                 if not isinstance(s,dict): raise ValueError('invalid scenario')
                 key = s.get('id')
-                if key not in CROSSWALK or key in seen_scenarios: raise ValueError('unknown/duplicate scenario')
+                if not isinstance(key, str) or key not in CROSSWALK or key in seen_scenarios:
+                    raise ValueError('unknown/duplicate scenario')
                 seen_scenarios.add(key)
                 source, script = s.get('source_sha256'),s.get('script_sha256')
                 if not isinstance(source,str) or not SHA.fullmatch(source) or not isinstance(script,str) or not SHA.fullmatch(script):
@@ -86,6 +99,8 @@ def build_handoff(archive: Path) -> dict:
                 candidate = s.get('candidate')
                 if s.get('status') == 'candidate_for_review' and (not isinstance(candidate,str) or not candidate.strip()):
                     raise ValueError(f'missing candidate text: {lang} {key}')
+                if lang not in LANGUAGES:
+                    continue
                 op, match = CROSSWALK[key]
                 items.append({'language':lang, 'scenario_id':key, 'gf_status':s.get('status'),
                               'source_sha256_reported':source, 'script_sha256_reported':script,
@@ -94,17 +109,19 @@ def build_handoff(archive: Path) -> dict:
                               'sa_operation_candidate':op,'mapping_status':match})
             if seen_scenarios != set(CROSSWALK):
                 raise ValueError(f'incomplete language workload: {lang}')
-        if not items: raise ValueError('no language reports')
-        if {e.get('language') for e in batch.get('entries',[]) if isinstance(e,dict)} != seen:
+        if declared_languages != seen:
             raise ValueError('batch language inventory differs from the reports')
+        selected_languages = seen.intersection(LANGUAGES)
+        if not selected_languages:
+            raise ValueError('no language reports in the SemantiK handoff scope')
     count_ok = sum(row['gf_status']=='candidate_for_review' for row in items)
-    fully_tested = set(LANGUAGES)==seen and len(items)==len(LANGUAGES)*len(CROSSWALK)
+    fully_tested = set(LANGUAGES)==selected_languages and len(items)==len(LANGUAGES)*len(CROSSWALK)
     with archive.open('rb') as input_stream:
         archive_digest=hashlib.file_digest(input_stream, 'sha256').hexdigest()
     return {'schema_id':'defluens.wordbench-sa-development-handoff','schema_version':'1.0',
             'authority':'GF WordBench development evidence only',
             'archive_name':archive.name,'archive_sha256':archive_digest,
-            'batch_id':batch.get('batch_id'), 'language_count':len(seen), 'scenario_count':len(items),
+            'batch_id':batch.get('batch_id'), 'language_count':len(selected_languages), 'scenario_count':len(items),
             'gf_candidates':count_ok, 'complete_14_language_workload':fully_tested,
             'gf_executed_by_wordbench':True, 'source_hashes_reverified':False,
             'sa_conformance_passed':False,'pgf_artifact_admitted':False,'release_ready':False,
